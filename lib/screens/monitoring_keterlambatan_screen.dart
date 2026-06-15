@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../services/monitoring_service.dart';
 import '../utils/format_helper.dart';
 
@@ -17,11 +18,8 @@ class _MonitoringKeterlambatanScreenState
   List<dynamic> _listPengusul = [];
   Map<String, dynamic> _statistik = {};
   bool _isLoading = true;
-
   final TextEditingController _searchCtrl = TextEditingController();
   String _filterPengusulId = '';
-
-  // Pagination sederhana
   int _currentPage = 1;
   int _totalPages = 1;
 
@@ -52,7 +50,6 @@ class _MonitoringKeterlambatanScreenState
           _listKeterlambatan = data['keterlambatan_lpj'] ?? [];
           _listPengusul = data['list_pengusul'] ?? [];
           _statistik = data['statistik'] ?? {};
-
           final pagination = data['pagination'] ?? {};
           _currentPage = pagination['current'] ?? 1;
           _totalPages = pagination['total_pages'] ?? 1;
@@ -69,7 +66,6 @@ class _MonitoringKeterlambatanScreenState
     }
   }
 
-  // 👇 FUNGSI UNTUK MENDAPATKAN WARNA STATUS 👇
   Color _getStatusColor(String status) {
     switch (status.toLowerCase()) {
       case 'verified':
@@ -86,31 +82,45 @@ class _MonitoringKeterlambatanScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[50],
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: const Text(
           'Monitoring LPJ',
-          style: TextStyle(fontWeight: FontWeight.bold),
+          style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.5),
         ),
-        backgroundColor: Colors.red[700],
+        backgroundColor: const Color(0xFFBE123C), // Rose 700
         foregroundColor: Colors.white,
+        elevation: 0,
       ),
       body: Column(
         children: [
-          // Bagian Header Statistik
           _buildStatistikHeader(),
-
-          // Bagian Pencarian dan Filter
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: const Border(
+                bottom: BorderSide(color: Color(0xFFF1F5F9)),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.02),
+                  blurRadius: 4,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
             child: Column(
               children: [
                 TextField(
                   controller: _searchCtrl,
                   decoration: InputDecoration(
                     hintText: 'Cari judul usulan...',
-                    prefixIcon: const Icon(Icons.search),
+                    hintStyle: const TextStyle(fontSize: 13),
+                    prefixIcon: const Icon(
+                      Icons.search,
+                      color: Color(0xFFBE123C),
+                    ),
                     suffixIcon: _searchCtrl.text.isNotEmpty
                         ? IconButton(
                             icon: const Icon(Icons.clear),
@@ -120,33 +130,52 @@ class _MonitoringKeterlambatanScreenState
                             },
                           )
                         : null,
+                    filled: true,
+                    fillColor: const Color(0xFFF1F5F9),
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
                     ),
                     contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
+                      horizontal: 16,
+                      vertical: 12,
                     ),
                   ),
-                  onSubmitted: (_) => _loadData(page: 1),
+                  onSubmitted: (_) {
+                    HapticFeedback.selectionClick();
+                    _loadData(page: 1);
+                  },
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   value: _filterPengusulId.isEmpty ? null : _filterPengusulId,
+                  icon: const Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    color: Color(0xFFBE123C),
+                  ),
                   decoration: InputDecoration(
+                    filled: true,
+                    fillColor: const Color(0xFFF1F5F9),
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
                     ),
                     contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
+                      horizontal: 16,
+                      vertical: 12,
                     ),
                   ),
-                  hint: const Text('-- Semua Pengusul --'),
+                  hint: const Text(
+                    '-- Semua Pengusul --',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                  ),
                   items: [
                     const DropdownMenuItem(
                       value: '',
-                      child: Text('-- Semua Pengusul --'),
+                      child: Text(
+                        '-- Semua Pengusul --',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
                     ),
                     ..._listPengusul.map(
                       (p) => DropdownMenuItem(
@@ -156,6 +185,7 @@ class _MonitoringKeterlambatanScreenState
                     ),
                   ],
                   onChanged: (val) {
+                    HapticFeedback.selectionClick();
                     setState(() => _filterPengusulId = val ?? '');
                     _loadData(page: 1);
                   },
@@ -163,27 +193,30 @@ class _MonitoringKeterlambatanScreenState
               ],
             ),
           ),
-
-          // Daftar Keterlambatan
           Expanded(
             child: _isLoading
                 ? const Center(
-                    child: CircularProgressIndicator(color: Colors.red),
+                    child: CircularProgressIndicator(color: Color(0xFFBE123C)),
                   )
                 : _listKeterlambatan.isEmpty
-                ? const Center(child: Text('Tidak ada data keterlambatan.'))
+                ? const Center(
+                    child: Text(
+                      'Tidak ada data keterlambatan.',
+                      style: TextStyle(color: Colors.grey),
+                    ),
+                  )
                 : RefreshIndicator(
+                    color: const Color(0xFFBE123C),
                     onRefresh: () => _loadData(page: _currentPage),
                     child: ListView.builder(
-                      padding: const EdgeInsets.all(16),
+                      physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsets.all(20),
                       itemCount: _listKeterlambatan.length,
                       itemBuilder: (context, index) =>
                           _buildCard(_listKeterlambatan[index]),
                     ),
                   ),
           ),
-
-          // Pagination jika halaman lebih dari 1
           if (_totalPages > 1 && !_isLoading) _buildPagination(),
         ],
       ),
@@ -193,26 +226,26 @@ class _MonitoringKeterlambatanScreenState
   Widget _buildStatistikHeader() {
     if (_statistik.isEmpty) return const SizedBox.shrink();
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
       color: Colors.white,
       child: Row(
         children: [
           _buildStatBox(
-            'Total\nLPJ',
+            'TOTAL LPJ',
             _statistik['total_lpj'].toString(),
-            Colors.blue,
+            Colors.blueAccent,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 12),
           _buildStatBox(
-            'Total\nTelat',
+            'TELAT',
             _statistik['total_terlambat'].toString(),
-            Colors.red,
-          ),
-          const SizedBox(width: 8),
+            const Color(0xFFE11D48),
+          ), // Rose 600
+          const SizedBox(width: 12),
           _buildStatBox(
-            'Rata-rata\nTelat',
+            'RATA-RATA',
             '${_statistik['rata_rata_keterlambatan']} Hari',
-            Colors.orange,
+            Colors.orangeAccent,
           ),
         ],
       ),
@@ -222,19 +255,19 @@ class _MonitoringKeterlambatanScreenState
   Widget _buildStatBox(String label, String value, Color color) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: const EdgeInsets.symmetric(vertical: 16),
         decoration: BoxDecoration(
-          color: color.withOpacity(0.1),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: color.withOpacity(0.3)),
+          color: color.withOpacity(0.08),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: color.withOpacity(0.2)),
         ),
         child: Column(
           children: [
             Text(
               value,
               style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
+                fontSize: 22,
+                fontWeight: FontWeight.w900,
                 color: color,
               ),
             ),
@@ -245,7 +278,8 @@ class _MonitoringKeterlambatanScreenState
               style: TextStyle(
                 fontSize: 10,
                 color: color,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.5,
               ),
             ),
           ],
@@ -257,16 +291,20 @@ class _MonitoringKeterlambatanScreenState
   Widget _buildCard(dynamic item) {
     final status = item['status_lpj'] ?? 'Draft';
     final statusColor = _getStatusColor(status);
+    final bool isSuperLate = (item['hari_keterlambatan'] ?? 0) > 14;
 
     return Card(
-      elevation: 2,
-      margin: const EdgeInsets.only(bottom: 12),
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 16),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.red.shade200, width: 1),
-      ),
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: isSuperLate ? const Color(0xFFFDA4AF) : Colors.grey.shade200,
+          width: isSuperLate ? 2 : 1,
+        ),
+      ), // Rose 300
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -278,29 +316,37 @@ class _MonitoringKeterlambatanScreenState
                   child: Text(
                     item['judul_usulan'] ?? '-',
                     style: const TextStyle(
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w800,
                       fontSize: 14,
+                      color: Color(0xFF0F172A),
+                      height: 1.3,
                     ),
                   ),
                 ),
+                const SizedBox(width: 12),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
+                    horizontal: 10,
+                    vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.red.shade50,
+                    color: const Color(0xFFFFF1F2),
                     borderRadius: BorderRadius.circular(8),
-                  ),
+                    border: Border.all(color: const Color(0xFFFECDD3)),
+                  ), // Rose 50 / 200
                   child: Row(
                     children: [
-                      const Icon(Icons.timer_off, size: 12, color: Colors.red),
+                      const Icon(
+                        Icons.warning_rounded,
+                        size: 14,
+                        color: Color(0xFFE11D48),
+                      ),
                       const SizedBox(width: 4),
                       Text(
                         'Telat ${item['hari_keterlambatan']} Hari',
                         style: const TextStyle(
-                          color: Colors.red,
-                          fontWeight: FontWeight.bold,
+                          color: Color(0xFFE11D48),
+                          fontWeight: FontWeight.w900,
                           fontSize: 11,
                         ),
                       ),
@@ -309,49 +355,71 @@ class _MonitoringKeterlambatanScreenState
                 ),
               ],
             ),
-            const Divider(height: 20),
-            _buildRowInfo(Icons.person, 'Pengusul', item['nama_pengusul']),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 14),
+              child: Divider(height: 1, color: Color(0xFFF1F5F9)),
+            ),
             _buildRowInfo(
-              Icons.event,
+              Icons.person_rounded,
+              'Pengusul',
+              item['nama_pengusul'],
+            ),
+            _buildRowInfo(
+              Icons.calendar_month_rounded,
               'Tgl Pengajuan',
               FormatHelper.tanggalWaktu(item['tanggal_pengajuan']),
             ),
             _buildRowInfo(
-              Icons.warning_amber_rounded,
+              Icons.event_busy_rounded,
               'Deadline LPJ',
               FormatHelper.tanggalWaktu(item['tanggal_deadline']),
             ),
-            const SizedBox(height: 8),
-            // 👇 BAGIAN STATUS TERKINI YANG SUDAH MENJADI BADGE 👇
-            Row(
-              children: [
-                Icon(Icons.info_outline, size: 14, color: Colors.grey[600]),
-                const SizedBox(width: 6),
-                Text(
-                  'Status Terkini: ',
-                  style: TextStyle(color: Colors.grey[600], fontSize: 12),
-                ),
-                const Spacer(),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.info_outline_rounded,
+                    size: 16,
+                    color: Colors.grey.shade600,
                   ),
-                  decoration: BoxDecoration(
-                    color: statusColor.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: statusColor.withOpacity(0.5)),
-                  ),
-                  child: Text(
-                    status,
+                  const SizedBox(width: 8),
+                  Text(
+                    'Status Terkini:',
                     style: TextStyle(
-                      color: statusColor,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
+                      color: Colors.grey.shade600,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                ),
-              ],
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: statusColor.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: statusColor.withOpacity(0.5)),
+                    ),
+                    child: Text(
+                      status.toUpperCase(),
+                      style: TextStyle(
+                        color: statusColor,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -361,19 +429,28 @@ class _MonitoringKeterlambatanScreenState
 
   Widget _buildRowInfo(IconData icon, String label, String? value) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         children: [
-          Icon(icon, size: 14, color: Colors.grey[600]),
-          const SizedBox(width: 6),
+          Icon(icon, size: 16, color: Colors.grey.shade500),
+          const SizedBox(width: 8),
           Text(
-            '$label: ',
-            style: TextStyle(color: Colors.grey[600], fontSize: 12),
+            '$label:',
+            style: TextStyle(
+              color: Colors.grey.shade600,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
           ),
+          const SizedBox(width: 6),
           Expanded(
             child: Text(
               value ?? '-',
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+              style: const TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 12,
+                color: Color(0xFF334155),
+              ),
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -384,24 +461,30 @@ class _MonitoringKeterlambatanScreenState
 
   Widget _buildPagination() {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: 16),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           IconButton(
-            icon: const Icon(Icons.chevron_left),
+            icon: const Icon(Icons.chevron_left_rounded),
             onPressed: _currentPage > 1
-                ? () => _loadData(page: _currentPage - 1)
+                ? () {
+                    HapticFeedback.lightImpact();
+                    _loadData(page: _currentPage - 1);
+                  }
                 : null,
           ),
           Text(
             '$_currentPage / $_totalPages',
-            style: const TextStyle(fontWeight: FontWeight.bold),
+            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
           ),
           IconButton(
-            icon: const Icon(Icons.chevron_right),
+            icon: const Icon(Icons.chevron_right_rounded),
             onPressed: _currentPage < _totalPages
-                ? () => _loadData(page: _currentPage + 1)
+                ? () {
+                    HapticFeedback.lightImpact();
+                    _loadData(page: _currentPage + 1);
+                  }
                 : null,
           ),
         ],

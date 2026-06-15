@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../services/usulan_service.dart';
 import 'usulan_detail_screen.dart';
 import 'usulan_form_screen.dart';
@@ -15,6 +16,8 @@ class UsulanScreen extends StatefulWidget {
 
 class _UsulanScreenState extends State<UsulanScreen> {
   final UsulanService _usulanService = UsulanService();
+  final TextEditingController _searchCtrl = TextEditingController();
+
   List<dynamic> _listUsulan = [];
   Map<String, dynamic> _stats = {};
   bool _isLoading = true;
@@ -28,7 +31,6 @@ class _UsulanScreenState extends State<UsulanScreen> {
 
   // Filter
   String _filterStatus = '';
-  final TextEditingController _searchCtrl = TextEditingController();
 
   @override
   void initState() {
@@ -94,67 +96,74 @@ class _UsulanScreenState extends State<UsulanScreen> {
   IconData _getStatusIcon(String status) {
     switch (status.toLowerCase()) {
       case 'disetujui':
-        return Icons.check_circle;
+        return Icons.check_circle_rounded;
       case 'diajukan':
-        return Icons.send;
+        return Icons.send_rounded;
       case 'revisi':
-        return Icons.autorenew;
+        return Icons.autorenew_rounded;
       case 'ditolak':
-        return Icons.cancel;
+        return Icons.cancel_rounded;
       default:
-        return Icons.drafts;
+        return Icons.drafts_rounded;
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: const Text(
           'Data Pengajuan',
-          style: TextStyle(fontWeight: FontWeight.bold),
+          style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.5),
         ),
+        backgroundColor: const Color(0xFF312E81), // Indigo 900
+        foregroundColor: Colors.white,
+        elevation: 0,
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: () => _loadData(),
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              _loadData();
+            },
           ),
         ],
       ),
       body: Column(
         children: [
-          // Search & Filter hanya untuk Pengusul
           if (_roleUser == 'Pengusul') _buildSearchFilter(),
 
           Expanded(
             child: _isLoading
                 ? const Center(
-                    child: CircularProgressIndicator(color: Colors.indigo),
+                    child: CircularProgressIndicator(color: Color(0xFF312E81)),
                   )
                 : _errorMessage.isNotEmpty
                 ? _buildError()
                 : RefreshIndicator(
+                    color: const Color(0xFF312E81),
                     onRefresh: () => _loadData(),
                     child: ListView(
+                      physics: const BouncingScrollPhysics(),
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       children: [
                         if (_stats.isNotEmpty) _buildStatsRow(),
                         if (_stats.isNotEmpty) const SizedBox(height: 16),
 
-                        // Info total data
                         if (_totalItems > 0)
                           Padding(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
+                              horizontal: 20,
                               vertical: 8,
                             ),
                             child: Text(
                               'Menampilkan $_totalItems usulan kegiatan',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.grey.shade600,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF64748B),
+                                letterSpacing: 0.5,
                               ),
                             ),
                           ),
@@ -172,7 +181,7 @@ class _UsulanScreenState extends State<UsulanScreen> {
                           ),
 
                         if (_totalPages > 1) _buildPagination(),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 40),
                       ],
                     ),
                   ),
@@ -184,10 +193,17 @@ class _UsulanScreenState extends State<UsulanScreen> {
 
   Widget _buildSearchFilter() {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border(bottom: BorderSide(color: Colors.grey.shade200)),
+        border: const Border(bottom: BorderSide(color: Color(0xFFF1F5F9))),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.02),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -196,7 +212,8 @@ class _UsulanScreenState extends State<UsulanScreen> {
             controller: _searchCtrl,
             decoration: InputDecoration(
               hintText: 'Cari nama kegiatan...',
-              prefixIcon: const Icon(Icons.search, color: Colors.indigo),
+              hintStyle: const TextStyle(fontSize: 13),
+              prefixIcon: const Icon(Icons.search, color: Color(0xFF312E81)),
               suffixIcon: _searchCtrl.text.isNotEmpty
                   ? IconButton(
                       icon: const Icon(Icons.clear),
@@ -206,12 +223,26 @@ class _UsulanScreenState extends State<UsulanScreen> {
                       },
                     )
                   : null,
+              filled: true,
+              fillColor: const Color(0xFFF1F5F9),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide.none,
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 12,
+              ),
             ),
-            onSubmitted: (_) => _loadData(),
+            onSubmitted: (_) {
+              HapticFeedback.selectionClick();
+              _loadData();
+            },
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
             child: Row(
               children: [
                 _buildFilterChip('Semua', ''),
@@ -237,33 +268,35 @@ class _UsulanScreenState extends State<UsulanScreen> {
           label,
           style: TextStyle(
             fontSize: 12,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-            color: isSelected ? Colors.white : Colors.grey.shade700,
+            fontWeight: FontWeight.bold,
+            color: isSelected ? Colors.white : const Color(0xFF475569),
           ),
         ),
         selected: isSelected,
         onSelected: (_) {
+          HapticFeedback.selectionClick();
           setState(() => _filterStatus = value);
           _loadData();
         },
-        selectedColor: Colors.indigo,
-        backgroundColor: Colors.grey.shade100,
+        selectedColor: const Color(0xFF312E81), // Indigo 900
+        backgroundColor: Colors.white,
         checkmarkColor: Colors.white,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(10),
           side: BorderSide(
-            color: isSelected ? Colors.indigo : Colors.grey.shade300,
+            color: isSelected ? const Color(0xFF312E81) : Colors.grey.shade300,
           ),
         ),
+        showCheckmark: false,
       ),
     );
   }
 
-  // 👇 PERBAIKAN: Statistik dibuat bisa di-scroll horizontal agar tidak sempit 👇
   Widget _buildStatsRow() {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
         children: [
@@ -271,28 +304,28 @@ class _UsulanScreenState extends State<UsulanScreen> {
             'Total',
             '${_stats['total'] ?? 0}',
             Colors.blue,
-            Icons.analytics,
+            Icons.analytics_rounded,
           ),
           const SizedBox(width: 12),
           _buildStatChip(
             'Diajukan',
             '${_stats['diajukan'] ?? 0}',
             Colors.indigo,
-            Icons.send,
+            Icons.send_rounded,
           ),
           const SizedBox(width: 12),
           _buildStatChip(
             'Disetujui',
             '${_stats['disetujui'] ?? 0}',
             Colors.green,
-            Icons.check_circle,
+            Icons.check_circle_rounded,
           ),
           const SizedBox(width: 12),
           _buildStatChip(
             'Revisi',
             '${_stats['revisi'] ?? 0}',
             Colors.orange,
-            Icons.autorenew,
+            Icons.autorenew_rounded,
           ),
         ],
       ),
@@ -306,12 +339,12 @@ class _UsulanScreenState extends State<UsulanScreen> {
     IconData icon,
   ) {
     return Container(
-      width: 110, // Lebar tetap agar seragam
-      padding: const EdgeInsets.all(12),
+      width: 120,
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.05),
+        color: color.withOpacity(0.08),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withOpacity(0.2)),
+        border: Border.all(color: color.withOpacity(0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -319,24 +352,25 @@ class _UsulanScreenState extends State<UsulanScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Icon(icon, color: color, size: 20),
+              Icon(icon, color: color, size: 22),
               Text(
                 value,
                 style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
                   color: color,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Text(
             label,
             style: TextStyle(
               fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: Colors.grey.shade700,
+              fontWeight: FontWeight.w800,
+              color: color.withOpacity(0.8),
+              letterSpacing: 0.5,
             ),
           ),
         ],
@@ -345,36 +379,48 @@ class _UsulanScreenState extends State<UsulanScreen> {
   }
 
   Widget _buildPagination() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 16),
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           IconButton(
             onPressed: _currentPage > 1
-                ? () => _loadData(page: _currentPage - 1)
+                ? () {
+                    HapticFeedback.lightImpact();
+                    _loadData(page: _currentPage - 1);
+                  }
                 : null,
-            icon: const Icon(Icons.chevron_left),
-            color: Colors.indigo,
-            style: IconButton.styleFrom(
-              backgroundColor: Colors.indigo.withOpacity(0.1),
+            icon: const Icon(Icons.chevron_left_rounded),
+            color: const Color(0xFF312E81),
+          ),
+          Expanded(
+            child: Center(
+              child: Text(
+                'Hal $_currentPage dari $_totalPages',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
             ),
           ),
-          const SizedBox(width: 16),
-          Text(
-            'Halaman $_currentPage dari $_totalPages',
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-          ),
-          const SizedBox(width: 16),
           IconButton(
             onPressed: _currentPage < _totalPages
-                ? () => _loadData(page: _currentPage + 1)
+                ? () {
+                    HapticFeedback.lightImpact();
+                    _loadData(page: _currentPage + 1);
+                  }
                 : null,
-            icon: const Icon(Icons.chevron_right),
-            color: Colors.indigo,
-            style: IconButton.styleFrom(
-              backgroundColor: Colors.indigo.withOpacity(0.1),
-            ),
+            icon: const Icon(Icons.chevron_right_rounded),
+            color: const Color(0xFF312E81),
           ),
         ],
       ),
@@ -389,28 +435,46 @@ class _UsulanScreenState extends State<UsulanScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: Colors.red.withOpacity(0.1),
+                color: Colors.red.shade50,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
-                Icons.error_outline,
+              child: Icon(
+                Icons.error_outline_rounded,
                 size: 48,
-                color: Colors.red,
+                color: Colors.red.shade400,
               ),
             ),
             const SizedBox(height: 16),
             Text(
               _errorMessage,
-              style: const TextStyle(color: Colors.red, fontSize: 14),
+              style: TextStyle(
+                color: Colors.red.shade700,
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+              ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 24),
             ElevatedButton.icon(
-              onPressed: _loadData,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Coba Lagi'),
+              onPressed: () {
+                HapticFeedback.mediumImpact();
+                _loadData();
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF312E81),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                elevation: 0,
+              ),
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text(
+                'Coba Lagi',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
           ],
         ),
@@ -418,7 +482,6 @@ class _UsulanScreenState extends State<UsulanScreen> {
     );
   }
 
-  // 👇 PERBAIKAN: Empty State lebih cantik 👇
   Widget _buildEmpty() {
     return Center(
       child: Padding(
@@ -432,7 +495,7 @@ class _UsulanScreenState extends State<UsulanScreen> {
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                Icons.folder_open,
+                Icons.folder_off_rounded,
                 size: 64,
                 color: Colors.grey.shade400,
               ),
@@ -442,16 +505,16 @@ class _UsulanScreenState extends State<UsulanScreen> {
               'Belum Ada Pengajuan',
               style: TextStyle(
                 fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Colors.black87,
+                fontWeight: FontWeight.w900,
+                color: Color(0xFF0F172A),
               ),
             ),
             const SizedBox(height: 8),
             Text(
-              'Data usulan kegiatan yang kamu buat\nakan muncul di sini.',
+              'Data usulan kegiatan yang Anda buat\nakan muncul di sini.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: Colors.grey.shade600,
+                color: Colors.grey.shade500,
                 fontSize: 13,
                 height: 1.5,
               ),
@@ -470,19 +533,21 @@ class _UsulanScreenState extends State<UsulanScreen> {
     final isDitolak = status == 'Ditolak';
 
     return Card(
-      // Warna border khusus untuk Revisi atau Ditolak agar menonjol
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 14),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         side: BorderSide(
           color: isRevisi
               ? Colors.orange.shade300
               : (isDitolak ? Colors.red.shade300 : Colors.grey.shade200),
-          width: isRevisi || isDitolak ? 1.5 : 1,
+          width: isRevisi || isDitolak ? 2 : 1.5,
         ),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         onTap: () {
+          HapticFeedback.lightImpact();
           Navigator.push(
             context,
             MaterialPageRoute(
@@ -491,7 +556,7 @@ class _UsulanScreenState extends State<UsulanScreen> {
           ).then((_) => _loadData(page: _currentPage));
         },
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -500,7 +565,7 @@ class _UsulanScreenState extends State<UsulanScreen> {
                 children: [
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
+                      horizontal: 10,
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
@@ -510,8 +575,8 @@ class _UsulanScreenState extends State<UsulanScreen> {
                     child: Text(
                       '#${item['id'] ?? '-'}',
                       style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.grey.shade700,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.grey.shade600,
                         fontSize: 11,
                       ),
                     ),
@@ -519,23 +584,24 @@ class _UsulanScreenState extends State<UsulanScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
-                      vertical: 6,
+                      vertical: 4,
                     ),
                     decoration: BoxDecoration(
                       color: color.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(8),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(_getStatusIcon(status), size: 14, color: color),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: 6),
                         Text(
-                          status,
+                          status.toUpperCase(),
                           style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900,
                             color: color,
+                            letterSpacing: 0.5,
                           ),
                         ),
                       ],
@@ -543,31 +609,40 @@ class _UsulanScreenState extends State<UsulanScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               Text(
                 item['nama_kegiatan']?.toString() ?? '-',
                 style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black87,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF0F172A),
                   height: 1.3,
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               Row(
                 children: [
-                  Icon(
-                    Icons.account_balance_wallet,
-                    size: 16,
-                    color: Colors.green.shade600,
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: Colors.green.shade50,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.account_balance_wallet_rounded,
+                      size: 14,
+                      color: Colors.green,
+                    ),
                   ),
-                  const SizedBox(width: 6),
-                  Text(
-                    FormatHelper.rupiahFull(item['nominal_pencairan']),
-                    style: TextStyle(
-                      color: Colors.green.shade700,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      FormatHelper.rupiahFull(item['nominal_pencairan']),
+                      style: const TextStyle(
+                        color: Colors.green,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 14,
+                      ),
                     ),
                   ),
                 ],
@@ -576,36 +651,45 @@ class _UsulanScreenState extends State<UsulanScreen> {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    Icon(
-                      Icons.calendar_today,
-                      size: 14,
-                      color: Colors.grey.shade500,
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: Colors.blue.shade50,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.calendar_month_rounded,
+                        size: 14,
+                        color: Colors.blue,
+                      ),
                     ),
-                    const SizedBox(width: 6),
-                    Text(
-                      '${FormatHelper.tanggalWaktu(item['tanggal_mulai'])} s/d ${FormatHelper.tanggalWaktu(item['tanggal_selesai'])}',
-                      style: TextStyle(
-                        color: Colors.grey.shade600,
-                        fontSize: 12,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '${FormatHelper.tanggalWaktu(item['tanggal_mulai'])} s/d ${FormatHelper.tanggalWaktu(item['tanggal_selesai'])}',
+                        style: TextStyle(
+                          color: Colors.grey.shade600,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ],
 
-              // Tombol aksi untuk Pengusul
               if (_roleUser == 'Pengusul' &&
                   (isRevisi || isDraft || isDitolak)) ...[
                 const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Divider(height: 1),
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Divider(height: 1, color: Color(0xFFF1F5F9)),
                 ),
-
                 if (isRevisi || isDraft)
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton.icon(
                       onPressed: () async {
+                        HapticFeedback.lightImpact();
                         final result = await Navigator.push(
                           context,
                           MaterialPageRoute(
@@ -617,15 +701,27 @@ class _UsulanScreenState extends State<UsulanScreen> {
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: isRevisi
-                            ? Colors.orange
-                            : Colors.indigo,
+                            ? Colors.orange.shade600
+                            : const Color(0xFF312E81),
+                        foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        elevation: 0,
                       ),
-                      icon: Icon(isRevisi ? Icons.edit : Icons.send, size: 16),
+                      icon: Icon(
+                        isRevisi ? Icons.edit_rounded : Icons.send_rounded,
+                        size: 16,
+                      ),
                       label: Text(
                         isRevisi
                             ? 'Perbaiki Revisi & Ajukan'
                             : 'Lanjutkan Edit & Ajukan',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12,
+                        ),
                       ),
                     ),
                   ),
@@ -634,13 +730,26 @@ class _UsulanScreenState extends State<UsulanScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton.icon(
-                      onPressed: () => _konfirmasiHapus(item['id']),
+                      onPressed: () {
+                        HapticFeedback.mediumImpact();
+                        _konfirmasiHapus(item['id']);
+                      },
                       style: OutlinedButton.styleFrom(
                         foregroundColor: Colors.red,
-                        side: const BorderSide(color: Colors.red),
+                        side: const BorderSide(color: Colors.red, width: 1.5),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
                       ),
-                      icon: const Icon(Icons.delete, size: 16),
-                      label: const Text('Hapus Usulan Ini'),
+                      icon: const Icon(Icons.delete_rounded, size: 16),
+                      label: const Text(
+                        'Hapus Usulan Ini',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12,
+                        ),
+                      ),
                     ),
                   ),
               ],
@@ -655,20 +764,39 @@ class _UsulanScreenState extends State<UsulanScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Hapus Usulan'),
-        content: const Text('Yakin ingin menghapus usulan ini?'),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.warning_rounded, color: Colors.red),
+            SizedBox(width: 8),
+            Text('Hapus Usulan', style: TextStyle(fontWeight: FontWeight.w900)),
+          ],
+        ),
+        content: const Text(
+          'Anda yakin ingin menghapus usulan ini secara permanen?',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
+            child: const Text(
+              'Batal',
+              style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold),
+            ),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.red,
               foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+              elevation: 0,
             ),
-            child: const Text('Hapus'),
+            child: const Text(
+              'Ya, Hapus',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),
@@ -678,11 +806,13 @@ class _UsulanScreenState extends State<UsulanScreen> {
     try {
       final prefs = await SharedPreferences.getInstance() as dynamic;
     } catch (_) {}
-
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Buka detail untuk hapus usulan ini'),
+        content: Text(
+          'Silakan buka menu detail usulan untuk menghapus data secara permanen.',
+        ),
         backgroundColor: Colors.orange,
+        behavior: SnackBarBehavior.floating,
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/format_helper.dart';
@@ -19,10 +20,9 @@ class _RiwayatLpjBendaharaScreenState extends State<RiwayatLpjBendaharaScreen> {
 
   List<dynamic> _listRiwayat = [];
   bool _isLoading = true;
-  bool _isFetchingMore = false; // Penanda saat loading halaman berikutnya
+  bool _isFetchingMore = false;
   String _errorMessage = '';
 
-  // Variabel Paginasi
   int _currentPage = 1;
   int _totalPages = 1;
 
@@ -30,7 +30,6 @@ class _RiwayatLpjBendaharaScreenState extends State<RiwayatLpjBendaharaScreen> {
   void initState() {
     super.initState();
     _loadData(page: 1);
-    // Menambahkan listener untuk mendeteksi saat user scroll sampai bawah
     _scrollController.addListener(_onScroll);
   }
 
@@ -42,10 +41,8 @@ class _RiwayatLpjBendaharaScreenState extends State<RiwayatLpjBendaharaScreen> {
   }
 
   void _onScroll() {
-    // Jika scroll sudah mencapai paling bawah (selisih 50 pixel)
     if (_scrollController.position.pixels >=
         _scrollController.position.maxScrollExtent - 50) {
-      // Pastikan sedang tidak loading dan masih ada halaman berikutnya
       if (!_isLoading && !_isFetchingMore && _currentPage < _totalPages) {
         _loadData(page: _currentPage + 1);
       }
@@ -53,20 +50,17 @@ class _RiwayatLpjBendaharaScreenState extends State<RiwayatLpjBendaharaScreen> {
   }
 
   Future<void> _loadData({required int page, bool isRefresh = false}) async {
-    if (page == 1) {
+    if (page == 1)
       setState(() {
         _isLoading = true;
         _errorMessage = '';
       });
-    } else {
+    else
       setState(() => _isFetchingMore = true);
-    }
 
     try {
       SharedPreferences prefs = await SharedPreferences.getInstance();
       String? token = prefs.getString('token');
-
-      // Meminta data dengan mengirimkan parameter halaman (page)
       final url = Uri.parse(
         'http://10.0.2.2:8000/api/lpj/riwayat?search=${_searchCtrl.text}&page=$page',
       );
@@ -81,14 +75,11 @@ class _RiwayatLpjBendaharaScreenState extends State<RiwayatLpjBendaharaScreen> {
 
       if (response.statusCode == 200) {
         final body = json.decode(response.body);
-
         dynamic rawData = body['data'];
         List<dynamic> parsedList = [];
 
         if (rawData is Map<String, dynamic>) {
           parsedList = rawData['riwayat'] ?? [];
-
-          // Mengambil info paginasi dari Laravel
           final pagination = rawData['pagination'] ?? {};
           if (pagination.isNotEmpty) {
             _currentPage =
@@ -101,12 +92,10 @@ class _RiwayatLpjBendaharaScreenState extends State<RiwayatLpjBendaharaScreen> {
         }
 
         setState(() {
-          if (page == 1 || isRefresh) {
+          if (page == 1 || isRefresh)
             _listRiwayat = parsedList;
-          } else {
-            // Gabungkan data baru ke daftar yang sudah ada
+          else
             _listRiwayat.addAll(parsedList);
-          }
           _isLoading = false;
           _isFetchingMore = false;
         });
@@ -128,10 +117,10 @@ class _RiwayatLpjBendaharaScreenState extends State<RiwayatLpjBendaharaScreen> {
   }
 
   Future<void> _lihatPdfFinal(dynamic usulanId, String namaKegiatan) async {
+    HapticFeedback.lightImpact();
     try {
       SharedPreferences prefs = await SharedPreferences.getInstance();
       String? token = prefs.getString('token');
-
       final String baseUrl = 'http://10.0.2.2:8000/api';
       final String pdfUrl =
           '$baseUrl/pdf/berita_acara?id=$usulanId&token=$token';
@@ -146,27 +135,26 @@ class _RiwayatLpjBendaharaScreenState extends State<RiwayatLpjBendaharaScreen> {
         );
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Gagal membuka preview PDF.'),
             backgroundColor: Colors.red,
           ),
         );
-      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[50],
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: const Text(
-          'Riwayat LPJ Disetujui',
-          style: TextStyle(fontWeight: FontWeight.bold),
+          'Riwayat LPJ',
+          style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.5),
         ),
-        backgroundColor: Colors.indigo,
+        backgroundColor: const Color(0xFF1E3A8A), // Indigo 800
         foregroundColor: Colors.white,
         elevation: 0,
       ),
@@ -176,11 +164,14 @@ class _RiwayatLpjBendaharaScreenState extends State<RiwayatLpjBendaharaScreen> {
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               color: Colors.white,
+              border: const Border(
+                bottom: BorderSide(color: Color(0xFFF1F5F9)),
+              ),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withOpacity(0.02),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
+                  blurRadius: 4,
+                  offset: const Offset(0, 2),
                 ),
               ],
             ),
@@ -200,7 +191,11 @@ class _RiwayatLpjBendaharaScreenState extends State<RiwayatLpjBendaharaScreen> {
                   controller: _searchCtrl,
                   decoration: InputDecoration(
                     hintText: 'Cari nama kegiatan...',
-                    prefixIcon: const Icon(Icons.search, color: Colors.indigo),
+                    hintStyle: const TextStyle(fontSize: 13),
+                    prefixIcon: const Icon(
+                      Icons.search,
+                      color: Color(0xFF1E3A8A),
+                    ),
                     suffixIcon: _searchCtrl.text.isNotEmpty
                         ? IconButton(
                             icon: const Icon(Icons.clear),
@@ -211,27 +206,28 @@ class _RiwayatLpjBendaharaScreenState extends State<RiwayatLpjBendaharaScreen> {
                           )
                         : null,
                     filled: true,
-                    fillColor: Colors.grey.shade50,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                    fillColor: const Color(0xFFF1F5F9),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.grey.shade200),
+                      borderSide: BorderSide.none,
                     ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.grey.shade200),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
                     ),
                   ),
-                  onSubmitted: (_) => _loadData(page: 1, isRefresh: true),
+                  onSubmitted: (_) {
+                    HapticFeedback.selectionClick();
+                    _loadData(page: 1, isRefresh: true);
+                  },
                 ),
               ],
             ),
           ),
-
           Expanded(
             child: _isLoading && _currentPage == 1
                 ? const Center(
-                    child: CircularProgressIndicator(color: Colors.indigo),
+                    child: CircularProgressIndicator(color: Color(0xFF1E3A8A)),
                   )
                 : _errorMessage.isNotEmpty
                 ? Center(
@@ -240,32 +236,34 @@ class _RiwayatLpjBendaharaScreenState extends State<RiwayatLpjBendaharaScreen> {
                       child: Text(
                         _errorMessage,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: Colors.red),
+                        style: const TextStyle(
+                          color: Colors.red,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   )
                 : _listRiwayat.isEmpty
                 ? _buildEmpty()
                 : RefreshIndicator(
+                    color: const Color(0xFF1E3A8A),
                     onRefresh: () => _loadData(page: 1, isRefresh: true),
                     child: ListView.builder(
-                      controller:
-                          _scrollController, // Pasang ScrollController di sini
-                      padding: const EdgeInsets.all(16),
+                      physics: const BouncingScrollPhysics(),
+                      controller: _scrollController,
+                      padding: const EdgeInsets.all(20),
                       itemCount:
                           _listRiwayat.length + (_isFetchingMore ? 1 : 0),
                       itemBuilder: (context, index) {
-                        // Jika ini adalah item paling bawah dan sedang mengambil data
-                        if (index == _listRiwayat.length) {
+                        if (index == _listRiwayat.length)
                           return const Padding(
                             padding: EdgeInsets.symmetric(vertical: 16.0),
                             child: Center(
                               child: CircularProgressIndicator(
-                                color: Colors.indigo,
+                                color: Color(0xFF1E3A8A),
                               ),
                             ),
                           );
-                        }
                         return _buildCard(_listRiwayat[index]);
                       },
                     ),
@@ -288,20 +286,20 @@ class _RiwayatLpjBendaharaScreenState extends State<RiwayatLpjBendaharaScreen> {
               shape: BoxShape.circle,
             ),
             child: Icon(
-              Icons.history_outlined,
+              Icons.history_rounded,
               size: 64,
-              color: Colors.indigo.shade300,
+              color: Colors.indigo.shade200,
             ),
           ),
           const SizedBox(height: 16),
           const Text(
             'Belum Ada Riwayat',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
           ),
           const SizedBox(height: 8),
-          Text(
+          const Text(
             'Data arsip LPJ yang disetujui akan muncul di sini.',
-            style: TextStyle(color: Colors.grey.shade600),
+            style: TextStyle(color: Colors.grey),
           ),
         ],
       ),
@@ -313,7 +311,7 @@ class _RiwayatLpjBendaharaScreenState extends State<RiwayatLpjBendaharaScreen> {
         item['tgl_disetujui'] ?? item['updated_at'] ?? '-';
     final String namaKegiatan =
         item['nama_kegiatan'] ?? 'Nama Kegiatan Tidak Diketahui';
-    final String username = item['username'] ?? 'pengusul';
+    final String username = item['username'] ?? 'Pengusul';
     final String namaJurusan =
         item['nama_jurusan'] ?? 'TEKNIK INFORMATIKA (TIK)';
     final dynamic totalDana =
@@ -322,13 +320,13 @@ class _RiwayatLpjBendaharaScreenState extends State<RiwayatLpjBendaharaScreen> {
 
     return Card(
       elevation: 0,
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 14),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: Colors.grey.shade200),
+        side: BorderSide(color: Colors.grey.shade200, width: 1.5),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -337,18 +335,18 @@ class _RiwayatLpjBendaharaScreenState extends State<RiwayatLpjBendaharaScreen> {
               children: [
                 Row(
                   children: [
-                    Icon(
-                      Icons.calendar_today,
+                    const Icon(
+                      Icons.calendar_month_rounded,
                       size: 14,
-                      color: Colors.grey.shade500,
+                      color: Colors.grey,
                     ),
                     const SizedBox(width: 6),
                     Text(
                       tglDisetujui.split(' ')[0],
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 12,
-                        color: Colors.grey.shade600,
-                        fontWeight: FontWeight.bold,
+                        color: Colors.grey,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                   ],
@@ -360,13 +358,12 @@ class _RiwayatLpjBendaharaScreenState extends State<RiwayatLpjBendaharaScreen> {
                   ),
                   decoration: BoxDecoration(
                     color: Colors.green.shade50,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.green.shade200),
+                    borderRadius: BorderRadius.circular(8),
                   ),
                   child: Row(
                     children: [
                       Icon(
-                        Icons.check_circle,
+                        Icons.verified_rounded,
                         size: 12,
                         color: Colors.green.shade700,
                       ),
@@ -377,6 +374,7 @@ class _RiwayatLpjBendaharaScreenState extends State<RiwayatLpjBendaharaScreen> {
                           fontSize: 10,
                           fontWeight: FontWeight.w900,
                           color: Colors.green.shade700,
+                          letterSpacing: 0.5,
                         ),
                       ),
                     ],
@@ -385,22 +383,32 @@ class _RiwayatLpjBendaharaScreenState extends State<RiwayatLpjBendaharaScreen> {
               ],
             ),
             const SizedBox(height: 12),
-
             Text(
               namaKegiatan,
               style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: Colors.black87,
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF0F172A),
+                height: 1.3,
               ),
             ),
-            const SizedBox(height: 8),
-
+            const SizedBox(height: 10),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.person, size: 16, color: Colors.indigo.shade300),
-                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: Colors.indigo.shade50,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.person_rounded,
+                    size: 14,
+                    color: Colors.indigo,
+                  ),
+                ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -408,15 +416,17 @@ class _RiwayatLpjBendaharaScreenState extends State<RiwayatLpjBendaharaScreen> {
                       Text(
                         username,
                         style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF334155),
                         ),
                       ),
                       Text(
                         namaJurusan,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 11,
-                          color: Colors.grey.shade600,
+                          color: Colors.grey,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ],
@@ -424,9 +434,10 @@ class _RiwayatLpjBendaharaScreenState extends State<RiwayatLpjBendaharaScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            const Divider(),
-
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 14),
+              child: Divider(height: 1, color: Color(0xFFF1F5F9)),
+            ),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -434,17 +445,20 @@ class _RiwayatLpjBendaharaScreenState extends State<RiwayatLpjBendaharaScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'Total Dana',
+                      const Text(
+                        'TOTAL DANA',
                         style: TextStyle(
-                          fontSize: 11,
-                          color: Colors.grey.shade500,
+                          fontSize: 10,
+                          color: Colors.grey,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.5,
                         ),
                       ),
+                      const SizedBox(height: 2),
                       Text(
                         FormatHelper.rupiahFull(totalDana),
                         style: const TextStyle(
-                          fontSize: 15,
+                          fontSize: 14,
                           fontWeight: FontWeight.w900,
                           color: Colors.green,
                         ),
@@ -454,18 +468,28 @@ class _RiwayatLpjBendaharaScreenState extends State<RiwayatLpjBendaharaScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                ElevatedButton.icon(
+                OutlinedButton.icon(
                   onPressed: () => _lihatPdfFinal(targetId, namaKegiatan),
-                  icon: const Icon(Icons.picture_as_pdf, size: 16),
-                  label: const Text('PDF FINAL'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.indigoAccent,
-                    foregroundColor: Colors.white,
+                  icon: const Icon(Icons.picture_as_pdf_rounded, size: 16),
+                  label: const Text(
+                    'PDF FINAL',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 11,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF3730A3),
+                    side: const BorderSide(
+                      color: Color(0xFF3730A3),
+                      width: 1.5,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
                     ),
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
+                      horizontal: 14,
                       vertical: 10,
                     ),
                   ),

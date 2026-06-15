@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../services/pengajuan_service.dart';
 import '../utils/format_helper.dart';
 
@@ -18,7 +19,6 @@ class _MonitoringProgresScreenState extends State<MonitoringProgresScreen> {
   bool _isLoading = true;
   bool _isFetchingMore = false;
 
-  // Variabel Paginasi
   int _currentPage = 1;
   int _totalPages = 1;
   int _totalItems = 0;
@@ -46,23 +46,19 @@ class _MonitoringProgresScreenState extends State<MonitoringProgresScreen> {
   }
 
   Future<void> _loadData({required int page, bool isRefresh = false}) async {
-    if (page == 1) {
+    if (page == 1)
       setState(() => _isLoading = true);
-    } else {
+    else
       setState(() => _isFetchingMore = true);
-    }
 
     final result = await _service.fetchMonitoring(page: page);
 
     if (mounted) {
       setState(() {
         if (result['status'] == 'success') {
-          // Tangkap array datanya secara eksplisit
           final dataArray = result['data'] is List
               ? result['data']
               : (result['data']?['data'] ?? []);
-
-          // Tangkap informasi paginasinya (berada di luar 'data' pada API milikmu)
           final pagination = result['pagination'] ?? {};
 
           if (pagination.isNotEmpty) {
@@ -74,17 +70,15 @@ class _MonitoringProgresScreenState extends State<MonitoringProgresScreen> {
                 int.tryParse(pagination['total_items']?.toString() ?? '0') ??
                 dataArray.length;
           } else {
-            // Fallback jika tidak ada paginasi
             _currentPage = 1;
             _totalPages = 1;
             _totalItems = dataArray.length;
           }
 
-          if (page == 1 || isRefresh) {
+          if (page == 1 || isRefresh)
             _listUsulan = dataArray;
-          } else {
+          else
             _listUsulan.addAll(dataArray);
-          }
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -99,59 +93,83 @@ class _MonitoringProgresScreenState extends State<MonitoringProgresScreen> {
     }
   }
 
-  Widget _buildStatusBadge(String title, String? statusText, String? date) {
+  // WIDGET TRACKING PAKET (Horizontal Stepper)
+  Widget _buildStatusStepper(
+    String title,
+    String? statusText,
+    String? date, {
+    bool isLast = false,
+  }) {
     bool isAcc =
         statusText?.toUpperCase() == 'ACC' ||
         statusText?.toUpperCase() == 'SELESAI' ||
         statusText?.toUpperCase() == 'DISETUJUI';
     bool isPending = statusText?.toLowerCase().contains('menunggu') ?? false;
 
-    Color bgColor = isAcc
-        ? Colors.green.shade50
-        : (isPending ? Colors.orange.shade50 : Colors.grey.shade100);
-    Color textColor = isAcc
-        ? Colors.green.shade700
-        : (isPending ? Colors.orange.shade800 : Colors.grey.shade600);
+    Color nodeColor = isAcc
+        ? Colors.green
+        : (isPending ? Colors.orange : Colors.grey.shade300);
+    IconData nodeIcon = isAcc
+        ? Icons.check_circle_rounded
+        : (isPending
+              ? Icons.run_circle_rounded
+              : Icons.radio_button_unchecked_rounded);
 
     return Expanded(
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 2),
-        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: textColor.withOpacity(0.3)),
-        ),
-        child: Column(
-          children: [
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 9,
-                fontWeight: FontWeight.bold,
-                color: Colors.black87,
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Container(
+                  height: 2,
+                  color: isAcc ? Colors.green : Colors.grey.shade200,
+                ),
               ),
+              Icon(nodeIcon, color: nodeColor, size: 20),
+              Expanded(
+                child: Container(
+                  height: 2,
+                  color: isLast
+                      ? Colors.transparent
+                      : (isAcc ? Colors.green : Colors.grey.shade200),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            title,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w900,
+              color: const Color(0xFF0F172A),
+              letterSpacing: 0.5,
             ),
-            const SizedBox(height: 4),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            statusText ?? 'Belum',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 9,
+              fontWeight: FontWeight.w800,
+              color: nodeColor,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          if (date != null && date.isNotEmpty)
             Text(
-              statusText ?? 'Belum',
-              textAlign: TextAlign.center,
+              date,
               style: TextStyle(
-                fontSize: 10,
+                fontSize: 8,
+                color: Colors.grey.shade500,
                 fontWeight: FontWeight.w600,
-                color: textColor,
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
             ),
-            if (date != null && date.isNotEmpty)
-              Text(
-                date,
-                style: TextStyle(fontSize: 8, color: Colors.grey.shade600),
-                textAlign: TextAlign.center,
-              ),
-          ],
-        ),
+        ],
       ),
     );
   }
@@ -159,29 +177,64 @@ class _MonitoringProgresScreenState extends State<MonitoringProgresScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[100],
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: const Text(
           'Monitoring Progres',
-          style: TextStyle(fontWeight: FontWeight.bold),
+          style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.5),
         ),
-        backgroundColor: Colors.orange[700],
+        backgroundColor: const Color(0xFFC2410C), // Orange 700
         foregroundColor: Colors.white,
+        elevation: 0,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              _loadData(page: 1, isRefresh: true);
+            },
+          ),
+        ],
       ),
       body: Column(
         children: [
-          // 👇 Header Total Usulan seperti di Web 👇
           if (!_isLoading && _totalItems > 0 && _currentPage == 1)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-              color: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                border: const Border(
+                  bottom: BorderSide(color: Color(0xFFF1F5F9)),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.02),
+                    blurRadius: 4,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    'Pelacakan real-time status usulan',
-                    style: TextStyle(color: Colors.grey, fontSize: 12),
+                  const Row(
+                    children: [
+                      Icon(
+                        Icons.radar_rounded,
+                        size: 16,
+                        color: Color(0xFFC2410C),
+                      ),
+                      SizedBox(width: 6),
+                      Text(
+                        'Pelacakan Lintas Unit',
+                        style: TextStyle(
+                          color: Color(0xFF475569),
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -190,15 +243,14 @@ class _MonitoringProgresScreenState extends State<MonitoringProgresScreen> {
                     ),
                     decoration: BoxDecoration(
                       color: Colors.orange.shade50,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: Colors.orange.shade200),
+                      borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
                       'Total Usulan: $_totalItems',
                       style: TextStyle(
                         color: Colors.orange.shade800,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 11,
                       ),
                     ),
                   ),
@@ -208,24 +260,63 @@ class _MonitoringProgresScreenState extends State<MonitoringProgresScreen> {
 
           Expanded(
             child: _isLoading && _currentPage == 1
-                ? Center(
-                    child: CircularProgressIndicator(color: Colors.orange[700]),
+                ? const Center(
+                    child: CircularProgressIndicator(color: Color(0xFFC2410C)),
                   )
                 : _listUsulan.isEmpty
-                ? const Center(child: Text('Belum ada usulan yang diajukan.'))
+                ? Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade100,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.location_off_rounded,
+                            size: 64,
+                            color: Colors.grey.shade400,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Belum ada usulan',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 18,
+                            color: Color(0xFF0F172A),
+                          ),
+                        ),
+                        Text(
+                          'Usulan yang diajukan akan dilacak di sini.',
+                          style: TextStyle(
+                            color: Colors.grey.shade500,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
                 : RefreshIndicator(
+                    color: const Color(0xFFC2410C),
                     onRefresh: () => _loadData(page: 1, isRefresh: true),
                     child: ListView.builder(
+                      physics: const BouncingScrollPhysics(),
                       controller: _scrollController,
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(16),
                       itemCount: _listUsulan.length + (_isFetchingMore ? 1 : 0),
                       itemBuilder: (context, index) {
-                        if (index == _listUsulan.length) {
+                        if (index == _listUsulan.length)
                           return const Padding(
                             padding: EdgeInsets.all(16.0),
-                            child: Center(child: CircularProgressIndicator()),
+                            child: Center(
+                              child: CircularProgressIndicator(
+                                color: Color(0xFFC2410C),
+                              ),
+                            ),
                           );
-                        }
 
                         final item = _listUsulan[index];
                         final namaKegiatan =
@@ -238,7 +329,6 @@ class _MonitoringProgresScreenState extends State<MonitoringProgresScreen> {
                             ) ??
                             0.0;
 
-                        // Variabel Status dari masing-masing tahap
                         final statusVerif = item['status_terkini'] ?? 'Belum';
                         final tglVerif = item['created_at'] != null
                             ? FormatHelper.tanggalWaktu(item['created_at'])
@@ -271,7 +361,7 @@ class _MonitoringProgresScreenState extends State<MonitoringProgresScreen> {
                             ? FormatHelper.tanggalWaktu(item['tgl_batas_lpj'])
                             : '';
 
-                        // 👇 LOGIKA STATUS AKHIR DINAMIS (Persis seperti versi Web) 👇
+                        // LOGIKA STATUS AKHIR DINAMIS
                         String statusAkhirDinamis =
                             item['status_terkini'] ?? '-';
                         Color bgColor = Colors.indigo.shade50;
@@ -279,7 +369,7 @@ class _MonitoringProgresScreenState extends State<MonitoringProgresScreen> {
 
                         if (statusLpj == 'Disetujui') {
                           statusAkhirDinamis = 'Selesai';
-                          bgColor = Colors.black87;
+                          bgColor = const Color(0xFF0F172A);
                           textColor = Colors.white;
                         } else if (statusCair == 'Selesai') {
                           statusAkhirDinamis = 'LPJ Wajib Upload';
@@ -298,17 +388,21 @@ class _MonitoringProgresScreenState extends State<MonitoringProgresScreen> {
                             statusPpk != 'Disetujui') {
                           statusAkhirDinamis = 'Menunggu PPK';
                           bgColor = Colors.purple.shade50;
-                          textColor = Colors.purple.shade500;
+                          textColor = Colors.purple.shade700;
                         }
 
                         return Card(
-                          elevation: 2,
+                          elevation: 0,
                           margin: const EdgeInsets.only(bottom: 16),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(16),
+                            side: BorderSide(
+                              color: Colors.grey.shade200,
+                              width: 1.5,
+                            ),
                           ),
                           child: Padding(
-                            padding: const EdgeInsets.all(16),
+                            padding: const EdgeInsets.all(20),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -316,15 +410,32 @@ class _MonitoringProgresScreenState extends State<MonitoringProgresScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Expanded(
-                                      child: Text(
-                                        namaKegiatan,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 15,
-                                        ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            namaKegiatan,
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 14,
+                                              color: Color(0xFF0F172A),
+                                              height: 1.3,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Text(
+                                            FormatHelper.rupiahFull(nominal),
+                                            style: const TextStyle(
+                                              color: Colors.green,
+                                              fontWeight: FontWeight.w900,
+                                              fontSize: 13,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                    // 👇 KOTAK STATUS AKHIR YANG SUDAH DI-UPGRADE 👇
+                                    const SizedBox(width: 12),
                                     Container(
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 10,
@@ -338,57 +449,68 @@ class _MonitoringProgresScreenState extends State<MonitoringProgresScreen> {
                                         statusAkhirDinamis,
                                         style: TextStyle(
                                           color: textColor,
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 11,
+                                          fontWeight: FontWeight.w900,
+                                          fontSize: 10,
+                                          letterSpacing: 0.5,
                                         ),
                                       ),
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  FormatHelper.rupiahFull(nominal),
-                                  style: const TextStyle(
-                                    color: Colors.green,
-                                    fontWeight: FontWeight.bold,
+                                const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 20),
+                                  child: Divider(
+                                    height: 1,
+                                    color: Color(0xFFF1F5F9),
                                   ),
                                 ),
-                                const Divider(height: 24),
-                                const Text(
-                                  'Progres Persetujuan:',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                                const Row(
+                                  children: [
+                                    Icon(
+                                      Icons.route_rounded,
+                                      size: 14,
+                                      color: Color(0xFF64748B),
+                                    ),
+                                    SizedBox(width: 6),
+                                    Text(
+                                      'Tracking Birokrasi:',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF475569),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(height: 8),
+                                const SizedBox(height: 14),
                                 Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    _buildStatusBadge(
+                                    _buildStatusStepper(
                                       'VERIF',
                                       statusVerif,
                                       tglVerif.split(',').first,
                                     ),
-                                    _buildStatusBadge(
+                                    _buildStatusStepper(
                                       'PPK',
                                       statusPpk,
                                       tglPpk.split(',').first,
                                     ),
-                                    _buildStatusBadge(
+                                    _buildStatusStepper(
                                       'WD2',
                                       statusWd2,
                                       tglWd2.split(',').first,
                                     ),
-                                    _buildStatusBadge(
+                                    _buildStatusStepper(
                                       'CAIR',
                                       statusCair,
                                       tglCair.split(',').first,
                                     ),
-                                    _buildStatusBadge(
+                                    _buildStatusStepper(
                                       'LPJ',
                                       statusLpj,
                                       tglLpj.split(',').first,
+                                      isLast: true,
                                     ),
                                   ],
                                 ),

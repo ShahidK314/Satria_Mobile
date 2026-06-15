@@ -1,9 +1,10 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart'; // 👇 TAMBAHAN PACKAGE PDF
+import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 import '../utils/format_helper.dart';
 
 class UsulanDetailScreen extends StatefulWidget {
@@ -67,12 +68,11 @@ class _UsulanDetailScreenState extends State<UsulanDetailScreen> {
     }
   }
 
-  // 👇 LOGIKA BARU UNTUK MEMBUKA LAYAR PREVIEW PDF 👇
   Future<void> _lihatPdf(String title, String endpoint, dynamic id) async {
+    HapticFeedback.lightImpact();
     try {
       SharedPreferences prefs = await SharedPreferences.getInstance();
       String? token = prefs.getString('token');
-
       final String baseUrl = 'http://10.0.2.2:8000/api';
       final String pdfUrl = '$baseUrl/pdf/$endpoint?id=$id&token=$token';
 
@@ -86,37 +86,54 @@ class _UsulanDetailScreenState extends State<UsulanDetailScreen> {
         );
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Gagal membuka preview PDF.'),
             backgroundColor: Colors.red,
           ),
         );
-      }
     }
   }
 
   Future<void> _ajukanUsulan() async {
+    HapticFeedback.mediumImpact();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Konfirmasi Ajukan'),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.send_rounded, color: Colors.green),
+            SizedBox(width: 8),
+            Text('Konfirmasi', style: TextStyle(fontWeight: FontWeight.w900)),
+          ],
+        ),
         content: const Text(
           'Yakin ingin mengajukan usulan ini ke Verifikator?',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
+            child: const Text(
+              'Batal',
+              style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold),
+            ),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.green,
               foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+              elevation: 0,
             ),
-            child: const Text('Ajukan'),
+            child: const Text(
+              'Ajukan',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),
@@ -127,7 +144,6 @@ class _UsulanDetailScreenState extends State<UsulanDetailScreen> {
     try {
       SharedPreferences prefs = await SharedPreferences.getInstance();
       String? token = prefs.getString('token');
-
       final response = await http.post(
         Uri.parse('http://10.0.2.2:8000/api/usulan/ajukan/${widget.usulanId}'),
         headers: {
@@ -138,43 +154,64 @@ class _UsulanDetailScreenState extends State<UsulanDetailScreen> {
 
       final body = json.decode(response.body);
       if (mounted) {
+        HapticFeedback.heavyImpact();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(body['message'] ?? 'Berhasil'),
             backgroundColor: response.statusCode == 200
                 ? Colors.green
                 : Colors.red,
+            behavior: SnackBarBehavior.floating,
           ),
         );
         if (response.statusCode == 200) _loadDetail();
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
         );
-      }
     }
   }
 
   Future<void> _hapusUsulan() async {
+    HapticFeedback.heavyImpact();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Hapus Usulan'),
-        content: const Text('Yakin ingin menghapus usulan ini?'),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.warning_rounded, color: Colors.red),
+            SizedBox(width: 8),
+            Text('Hapus Usulan', style: TextStyle(fontWeight: FontWeight.w900)),
+          ],
+        ),
+        content: const Text(
+          'Anda yakin ingin menghapus usulan ini secara permanen?',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
+            child: const Text(
+              'Batal',
+              style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold),
+            ),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.red,
               foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+              elevation: 0,
             ),
-            child: const Text('Hapus'),
+            child: const Text(
+              'Hapus',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),
@@ -185,7 +222,6 @@ class _UsulanDetailScreenState extends State<UsulanDetailScreen> {
     try {
       SharedPreferences prefs = await SharedPreferences.getInstance();
       String? token = prefs.getString('token');
-
       final response = await http.delete(
         Uri.parse('http://10.0.2.2:8000/api/usulan/delete/${widget.usulanId}'),
         headers: {
@@ -196,22 +232,23 @@ class _UsulanDetailScreenState extends State<UsulanDetailScreen> {
 
       final body = json.decode(response.body);
       if (mounted) {
+        HapticFeedback.mediumImpact();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(body['message'] ?? 'Berhasil dihapus'),
             backgroundColor: response.statusCode == 200
                 ? Colors.green
                 : Colors.red,
+            behavior: SnackBarBehavior.floating,
           ),
         );
         if (response.statusCode == 200) Navigator.pop(context, true);
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
         );
-      }
     }
   }
 
@@ -233,22 +270,28 @@ class _UsulanDetailScreenState extends State<UsulanDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[50],
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: const Text(
           'Detail Usulan',
-          style: TextStyle(fontWeight: FontWeight.bold),
+          style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.5),
         ),
-        backgroundColor: Colors.indigo,
+        backgroundColor: const Color(0xFF312E81), // Indigo 900
         foregroundColor: Colors.white,
+        elevation: 0,
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: Colors.indigo))
+          ? const Center(
+              child: CircularProgressIndicator(color: Color(0xFF312E81)),
+            )
           : _errorMessage.isNotEmpty
           ? Center(
               child: Text(
                 _errorMessage,
-                style: const TextStyle(color: Colors.red),
+                style: const TextStyle(
+                  color: Colors.red,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             )
           : _buildBody(),
@@ -259,265 +302,350 @@ class _UsulanDetailScreenState extends State<UsulanDetailScreen> {
     final status = _usulan?['status_terkini'] ?? 'Draft';
     final color = _getStatusColor(status);
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        // Header Card
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Colors.indigo.shade700, Colors.indigo.shade500],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
+    return SingleChildScrollView(
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // HEADER PREMIUM
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF312E81), Color(0xFF4338CA)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.indigo.withOpacity(0.3),
+                  blurRadius: 15,
+                  offset: const Offset(0, 5),
+                ),
+              ],
             ),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    '#${_usulan?['id']}',
-                    style: const TextStyle(color: Colors.white70, fontSize: 12),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: color.withOpacity(0.2),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: Colors.white54),
-                    ),
-                    child: Text(
-                      status,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.2),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '#${_usulan?['id']}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                _usulan?['nama_kegiatan'] ?? '-',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: color.withOpacity(0.2),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: color.withOpacity(0.5)),
+                      ),
+                      child: Text(
+                        status.toUpperCase(),
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 10,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                FormatHelper.rupiahFull(_usulan?['nominal_pencairan']),
-                style: const TextStyle(
-                  color: Colors.greenAccent,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-
-        // 👇 TOMBOL DIUBAH MENJADI TOMBOL PREVIEW (LIHAT PDF) 👇
-        Row(
-          children: [
-            Expanded(
-              child: ElevatedButton.icon(
-                onPressed: () => _lihatPdf('KAK', 'kak', widget.usulanId),
-                icon: const Icon(Icons.visibility, size: 18),
-                label: const Text(
-                  'Lihat KAK',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.red[600],
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+                const SizedBox(height: 16),
+                Text(
+                  _usulan?['nama_kegiatan'] ?? '-',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                    height: 1.3,
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: ElevatedButton.icon(
-                onPressed: () => _lihatPdf('RAB', 'rab', widget.usulanId),
-                icon: const Icon(Icons.visibility, size: 18),
-                label: const Text(
-                  'Lihat RAB',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blue[600],
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withOpacity(0.2),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.white.withOpacity(0.1)),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Estimasi Dana',
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        FormatHelper.rupiahFull(_usulan?['nominal_pencairan']),
+                        style: const TextStyle(
+                          color: Colors.greenAccent,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w900,
+                          fontFamily: 'monospace',
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
+              ],
             ),
-          ],
-        ),
-        const SizedBox(height: 16),
-
-        // Info Umum
-        _buildSection('Informasi Umum', [
-          _buildInfoRow(
-            Icons.calendar_today,
-            'Tanggal Mulai',
-            _usulan?['tanggal_mulai'] ?? '-',
           ),
-          _buildInfoRow(
-            Icons.calendar_today_outlined,
-            'Tanggal Selesai',
-            _usulan?['tanggal_selesai'] ?? '-',
-          ),
-          _buildInfoRow(Icons.person, 'Pengusul', _usulan?['username'] ?? '-'),
-          if (_usulan?['nama_jurusan'] != null)
-            _buildInfoRow(
-              Icons.school,
-              'Jurusan',
-              _usulan?['nama_jurusan'] ?? '-',
-            ),
-        ]),
-        const SizedBox(height: 12),
+          const SizedBox(height: 20),
 
-        if (_usulan?['gambaran_umum'] != null)
-          _buildTextSection('Gambaran Umum', _usulan?['gambaran_umum']),
-        if (_usulan?['penerima_manfaat'] != null)
-          _buildTextSection('Penerima Manfaat', _usulan?['penerima_manfaat']),
-        if (_usulan?['strategi_pencapaian'] != null)
-          _buildTextSection(
-            'Strategi Pencapaian Keluaran',
-            _usulan?['strategi_pencapaian'],
-          ),
-        if (_usulan?['metode_pelaksanaan'] != null)
-          _buildTextSection(
-            'Metode Pelaksanaan',
-            _usulan?['metode_pelaksanaan'],
-          ),
-        if (_usulan?['tahapan_pelaksanaan'] != null)
-          _buildTextSection(
-            'Tahapan Pelaksanaan',
-            _usulan?['tahapan_pelaksanaan'],
-          ),
-
-        if (_rabDetails.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          _buildRABSection(),
-        ],
-
-        if (_ikuDetails.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          _buildIKUSection(),
-        ],
-
-        if (_logHistori.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          _buildLogSection(),
-        ],
-
-        // Tombol Ajukan & Hapus untuk Draft/Revisi
-        if (status == 'Draft' || status == 'Revisi') ...[
-          const SizedBox(height: 16),
+          // TOMBOL DOKUMEN
           Row(
             children: [
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _hapusUsulan,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.red,
-                    side: const BorderSide(color: Colors.red),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  icon: const Icon(Icons.delete, size: 18),
-                  label: const Text('Hapus'),
+                child: _buildDocButton(
+                  'Lihat KAK',
+                  Icons.description_rounded,
+                  Colors.red,
+                  () => _lihatPdf('KAK', 'kak', widget.usulanId),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                flex: 2,
-                child: ElevatedButton.icon(
-                  onPressed: _ajukanUsulan,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  icon: const Icon(Icons.send, size: 18),
-                  label: const Text(
-                    'Ajukan ke Verifikator',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
+                child: _buildDocButton(
+                  'Lihat RAB',
+                  Icons.account_balance_wallet_rounded,
+                  Colors.blue,
+                  () => _lihatPdf('RAB', 'rab', widget.usulanId),
                 ),
               ),
             ],
           ),
-        ],
+          const SizedBox(height: 24),
 
-        const SizedBox(height: 40),
-      ],
+          // INFORMASI UMUM
+          _buildCardSection('Informasi Dasar', Icons.info_outline_rounded, [
+            _buildInfoRow(
+              Icons.calendar_month_rounded,
+              'Pelaksanaan',
+              '${_usulan?['tanggal_mulai'] ?? '-'} s/d ${_usulan?['tanggal_selesai'] ?? '-'}',
+            ),
+            _buildInfoRow(
+              Icons.person_rounded,
+              'Pengusul',
+              _usulan?['username'] ?? '-',
+            ),
+            if (_usulan?['nama_jurusan'] != null)
+              _buildInfoRow(
+                Icons.school_rounded,
+                'Unit/Jurusan',
+                _usulan?['nama_jurusan'] ?? '-',
+              ),
+          ]),
+
+          if (_usulan?['gambaran_umum'] != null)
+            _buildTextSection('Gambaran Umum', _usulan?['gambaran_umum']),
+          if (_usulan?['penerima_manfaat'] != null)
+            _buildTextSection('Penerima Manfaat', _usulan?['penerima_manfaat']),
+          if (_usulan?['strategi_pencapaian'] != null)
+            _buildTextSection(
+              'Strategi Pencapaian Keluaran',
+              _usulan?['strategi_pencapaian'],
+            ),
+          if (_usulan?['metode_pelaksanaan'] != null)
+            _buildTextSection(
+              'Metode Pelaksanaan',
+              _usulan?['metode_pelaksanaan'],
+            ),
+          if (_usulan?['tahapan_pelaksanaan'] != null)
+            _buildTextSection(
+              'Tahapan Pelaksanaan',
+              _usulan?['tahapan_pelaksanaan'],
+            ),
+
+          if (_rabDetails.isNotEmpty) _buildRABSection(),
+          if (_ikuDetails.isNotEmpty) _buildIKUSection(),
+          if (_logHistori.isNotEmpty) _buildLogSection(),
+
+          // TOMBOL AKSI DRAFT/REVISI
+          if (status == 'Draft' || status == 'Revisi') ...[
+            const SizedBox(height: 24),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _hapusUsulan,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.red,
+                      side: const BorderSide(color: Colors.red, width: 1.5),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    icon: const Icon(Icons.delete_rounded, size: 18),
+                    label: const Text(
+                      'Hapus',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 2,
+                  child: ElevatedButton.icon(
+                    onPressed: _ajukanUsulan,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.green,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      elevation: 0,
+                    ),
+                    icon: const Icon(Icons.send_rounded, size: 18),
+                    label: const Text(
+                      'Ajukan ke Verifikator',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 40),
+        ],
+      ),
     );
   }
 
-  Widget _buildSection(String title, List<Widget> children) {
-    return Card(
-      elevation: 1,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-                color: Colors.indigo,
-              ),
-            ),
-            const Divider(),
-            ...children,
-          ],
+  Widget _buildDocButton(
+    String label,
+    IconData icon,
+    MaterialColor color,
+    VoidCallback onTap,
+  ) {
+    return ElevatedButton.icon(
+      onPressed: onTap,
+      icon: Icon(icon, size: 18),
+      label: Text(
+        label,
+        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+      ),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: color.shade50,
+        foregroundColor: color.shade700,
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: color.shade200),
         ),
+        elevation: 0,
+      ),
+    );
+  }
+
+  Widget _buildCardSection(String title, IconData icon, List<Widget> children) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: const BoxDecoration(
+              color: Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(15)),
+            ),
+            child: Row(
+              children: [
+                Icon(icon, size: 18, color: const Color(0xFF312E81)),
+                const SizedBox(width: 8),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFF0F172A),
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: children,
+            ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildInfoRow(IconData icon, String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.only(bottom: 12),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 16, color: Colors.indigo),
-          const SizedBox(width: 8),
-          Text(
-            '$label: ',
-            style: const TextStyle(color: Colors.grey, fontSize: 13),
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Colors.indigo.shade50,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, size: 16, color: Colors.indigo.shade700),
           ),
+          const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              value,
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-              overflow: TextOverflow.ellipsis,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: Colors.grey.shade500,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -526,311 +654,365 @@ class _UsulanDetailScreenState extends State<UsulanDetailScreen> {
   }
 
   Widget _buildTextSection(String title, String content) {
-    return Card(
-      elevation: 1,
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-                color: Colors.indigo,
-              ),
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w900,
+              color: Colors.grey,
+              letterSpacing: 1,
             ),
-            const Divider(),
-            Text(content, style: const TextStyle(fontSize: 13, height: 1.5)),
-          ],
-        ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            content,
+            style: const TextStyle(
+              fontSize: 13,
+              color: Color(0xFF1E293B),
+              height: 1.5,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildRABSection() {
     double total = 0;
-    for (var item in _rabDetails) {
+    for (var item in _rabDetails)
       total += double.tryParse(item['total']?.toString() ?? '0') ?? 0;
-    }
 
-    return Card(
-      elevation: 1,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Rincian Anggaran (RAB)',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-                color: Colors.indigo,
-              ),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: const BoxDecoration(
+              color: Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(15)),
             ),
-            const Divider(),
-            ..._rabDetails.map((item) {
-              String volText = '';
-              if (item['vol_1'] != null && item['vol_1'] > 0) {
-                volText += '${item['vol_1']} ${item['sat_1'] ?? ''} ';
-              }
-              if (item['vol_2'] != null && item['vol_2'] > 0) {
-                volText += 'x ${item['vol_2']} ${item['sat_2'] ?? ''} ';
-              }
-              String hargaText = item['harga_satuan'] != null
-                  ? 'x ${FormatHelper.rupiahFull(item['harga_satuan'])}'
-                  : '';
-
-              return Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade50,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.grey.shade200),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            item['deskripsi'] ?? '-',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            item['nama_kategori'] ?? '-',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Colors.grey.shade700,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          Text(
-                            '$volText $hargaText',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Colors.grey.shade500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Text(
-                      FormatHelper.rupiahFull(item['total']),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.green,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }),
-            const Divider(),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            child: const Row(
               children: [
-                const Text(
-                  'Total RAB',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                Icon(
+                  Icons.shopping_cart_rounded,
+                  size: 18,
+                  color: Color(0xFF312E81),
                 ),
+                SizedBox(width: 8),
                 Text(
-                  FormatHelper.rupiahFull(total),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                    color: Colors.indigo,
+                  'Rincian Anggaran (RAB)',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFF0F172A),
+                    fontSize: 13,
                   ),
                 ),
               ],
             ),
-          ],
-        ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                ..._rabDetails.map((item) {
+                  String volText = '';
+                  if (item['vol_1'] != null && item['vol_1'] > 0)
+                    volText += '${item['vol_1']} ${item['sat_1'] ?? ''} ';
+                  if (item['vol_2'] != null && item['vol_2'] > 0)
+                    volText += 'x ${item['vol_2']} ${item['sat_2'] ?? ''} ';
+                  String hargaText = item['harga_satuan'] != null
+                      ? 'x ${FormatHelper.rupiahFull(item['harga_satuan'])}'
+                      : '';
+
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Colors.grey.shade200),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item['deskripsi'] ?? '-',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13,
+                                  color: Color(0xFF0F172A),
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                item['nama_kategori'] ?? '-',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.grey.shade600,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '$volText $hargaText',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.grey.shade500,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Text(
+                          FormatHelper.rupiahFull(item['total']),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w900,
+                            color: Colors.green,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: Divider(height: 1),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Total RAB Keseluruhan',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12,
+                        color: Colors.grey,
+                      ),
+                    ),
+                    Text(
+                      FormatHelper.rupiahFull(total),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 16,
+                        color: Color(0xFF312E81),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildIKUSection() {
-    return Card(
-      elevation: 1,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Indikator Kinerja Utama (IKU)',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-                color: Colors.indigo,
-              ),
-            ),
-            const Divider(),
-            ..._ikuDetails.map(
-              (item) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(Icons.flag, size: 16, color: Colors.orange),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            item['deskripsi_iku'] ?? '-',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.blue.shade50,
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Text(
-                                  'Target: ${item['target'] ?? '-'}',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: Colors.blue.shade700,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.green.shade50,
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Text(
-                                  'Bobot: 100%',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: Colors.green.shade700,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
+    return _buildCardSection(
+      'Indikator Kinerja Utama',
+      Icons.flag_rounded,
+      _ikuDetails
+          .map(
+            (item) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: Colors.orange.shade50,
+                      shape: BoxShape.circle,
                     ),
-                  ],
-                ),
+                    child: const Icon(
+                      Icons.flag_rounded,
+                      size: 14,
+                      color: Colors.orange,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item['deskripsi_iku'] ?? '-',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13,
+                            color: Color(0xFF0F172A),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.blue.shade50,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                'Target: ${item['target'] ?? '-'}',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: Colors.blue.shade700,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.green.shade50,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                'Bobot: 100%',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: Colors.green.shade700,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
-      ),
+          )
+          .toList(),
     );
   }
 
   Widget _buildLogSection() {
-    return Card(
-      elevation: 1,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Riwayat Status',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-                color: Colors.indigo,
-              ),
-            ),
-            const Divider(),
-            ..._logHistori.map(
-              (log) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      margin: const EdgeInsets.only(top: 5),
-                      decoration: const BoxDecoration(
-                        color: Colors.indigo,
-                        shape: BoxShape.circle,
-                      ),
+    return _buildCardSection(
+      'Riwayat Perjalanan (Log)',
+      Icons.history_rounded,
+      _logHistori
+          .map(
+            (log) => Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 10,
+                    height: 10,
+                    margin: const EdgeInsets.only(top: 4),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF312E81),
+                      shape: BoxShape.circle,
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            log['status_baru'] ?? '-',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                            ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          log['status_baru'] ?? '-',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 13,
+                            color: Color(0xFF0F172A),
                           ),
-                          if (log['catatan'] != null &&
-                              log['catatan'].toString().isNotEmpty)
-                            Text(
-                              log['catatan'],
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.grey.shade600,
+                        ),
+                        if (log['catatan'] != null &&
+                            log['catatan'].toString().isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: Colors.orange.shade50,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: Colors.orange.shade100,
+                                ),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Icon(
+                                    Icons.feedback_rounded,
+                                    size: 14,
+                                    color: Colors.orange,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      log['catatan'],
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: Colors.orange.shade900,
+                                        fontStyle: FontStyle.italic,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                          Text(
-                            'oleh ${log['username'] ?? '-'} • ${log['timestamp'] != null && log['timestamp'].toString().length >= 10 ? log['timestamp'].toString().substring(0, 10) : '-'}',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Colors.grey.shade500,
-                            ),
                           ),
-                        ],
-                      ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Oleh ${log['username'] ?? '-'} • ${log['timestamp'] != null && log['timestamp'].toString().length >= 10 ? log['timestamp'].toString().substring(0, 10) : '-'}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.grey.shade500,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
-      ),
+          )
+          .toList(),
     );
   }
 }
 
-// =========================================================
-// 👇 KELAS BARU UNTUK LAYAR PREVIEW & DOWNLOAD PDF 👇
 // =========================================================
 class PdfPreviewScreen extends StatelessWidget {
   final String title;
@@ -845,29 +1027,30 @@ class PdfPreviewScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.black,
       appBar: AppBar(
-        title: Text('Preview $title'),
-        backgroundColor: Colors.indigo,
+        title: Text(
+          'Preview $title',
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+        ),
+        backgroundColor: const Color(0xFF1E293B),
         foregroundColor: Colors.white,
         actions: [
-          // Tombol Unduh yang akan melakukan tugas 'download' seperti sebelumnya
           IconButton(
-            icon: const Icon(Icons.download),
+            icon: const Icon(Icons.download_rounded),
             tooltip: 'Unduh PDF',
             onPressed: () async {
+              HapticFeedback.lightImpact();
               final url = Uri.parse(pdfUrl);
-              if (await canLaunchUrl(url)) {
+              if (await canLaunchUrl(url))
                 await launchUrl(url, mode: LaunchMode.externalApplication);
-              } else {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Gagal memulai unduhan.'),
-                      backgroundColor: Colors.red,
-                    ),
-                  );
-                }
-              }
+              else if (context.mounted)
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Gagal memulai unduhan.'),
+                    backgroundColor: Colors.red,
+                  ),
+                );
             },
           ),
         ],

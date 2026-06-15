@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../services/bendahara_service.dart';
 import '../utils/format_helper.dart';
 
@@ -34,6 +35,9 @@ class _PencairanScreenState extends State<PencairanScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _tabController.addListener(() {
+      if (_tabController.indexIsChanging) HapticFeedback.lightImpact();
+    });
     _loadPencairan();
     _loadLpj();
   }
@@ -46,7 +50,6 @@ class _PencairanScreenState extends State<PencairanScreen>
     super.dispose();
   }
 
-  // ================= FETCH DATA =================
   Future<void> _loadPencairan({int page = 1}) async {
     setState(() => _isLoadingPencairan = true);
     final result = await _service.fetchPencairan(
@@ -54,16 +57,12 @@ class _PencairanScreenState extends State<PencairanScreen>
       q: _searchPencairanCtrl.text,
       status: _filterStatusPencairan,
     );
-
     if (mounted) {
       setState(() {
         if (result['status'] == 'success') {
           final data = result['data']['data'] ?? {};
-
-          // Kebal JSON untuk List Pencairan
           final pData = data['pencairan'];
           _listPencairan = pData is List ? pData : (pData?['data'] ?? []);
-
           _statistikPencairan = data['statistik'] ?? {};
           _currentPagePencairan = data['pagination']?['current'] ?? 1;
           _totalPagesPencairan = data['pagination']?['total_pages'] ?? 1;
@@ -83,16 +82,12 @@ class _PencairanScreenState extends State<PencairanScreen>
   Future<void> _loadLpj({int page = 1}) async {
     setState(() => _isLoadingLpj = true);
     final result = await _service.fetchLpj(page: page, q: _searchLpjCtrl.text);
-
     if (mounted) {
       setState(() {
         if (result['status'] == 'success') {
           final data = result['data']['data'] ?? {};
-
-          // Kebal JSON untuk List LPJ
           final lData = data['lpj'];
           _listLpj = lData is List ? lData : (lData?['data'] ?? []);
-
           _currentPageLpj = data['pagination']?['current'] ?? 1;
           _totalPagesLpj = data['pagination']?['total_pages'] ?? 1;
         }
@@ -101,11 +96,10 @@ class _PencairanScreenState extends State<PencairanScreen>
     }
   }
 
-  // ================= AKSI TOMBOL =================
   Future<void> _prosesPencairan(dynamic item) async {
+    HapticFeedback.mediumImpact();
     final TextEditingController nominalCtrl = TextEditingController();
     bool isProcessing = false;
-
     final sisaDana =
         (double.tryParse(item['nominal_pencairan']?.toString() ?? '0') ?? 0) -
         (double.tryParse(item['total_dicairkan']?.toString() ?? '0') ?? 0);
@@ -115,84 +109,171 @@ class _PencairanScreenState extends State<PencairanScreen>
       barrierDismissible: false,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
+          backgroundColor: Colors.white,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(20),
           ),
-          title: const Row(
-            children: [
-              Icon(Icons.payments, color: Colors.teal),
-              SizedBox(width: 8),
-              Text('Proses Pencairan'),
-            ],
+          titlePadding: const EdgeInsets.all(0),
+          title: Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: Colors.teal.shade50,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(20),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.payments_rounded, color: Colors.teal.shade700),
+                const SizedBox(width: 10),
+                Text(
+                  'Proses Pencairan',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    color: Colors.teal.shade900,
+                    fontSize: 16,
+                  ),
+                ),
+              ],
+            ),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                padding: const EdgeInsets.all(10),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.teal.shade50,
-                  borderRadius: BorderRadius.circular(8),
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.grey.shade200),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       item['nama_kegiatan'] ?? '-',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Total RAB:',
+                          style: TextStyle(fontSize: 11, color: Colors.grey),
+                        ),
+                        Text(
+                          FormatHelper.rupiah(item['nominal_pencairan']),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      'Total RAB: ${FormatHelper.rupiah(item['nominal_pencairan'])}',
-                      style: const TextStyle(fontSize: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Sudah Cair:',
+                          style: TextStyle(fontSize: 11, color: Colors.grey),
+                        ),
+                        Text(
+                          FormatHelper.rupiah(item['total_dicairkan']),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
                     ),
-                    Text(
-                      'Sudah Cair: ${FormatHelper.rupiah(item['total_dicairkan'])}',
-                      style: const TextStyle(fontSize: 12),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8),
+                      child: Divider(height: 1),
                     ),
-                    Text(
-                      'Sisa Dana: ${FormatHelper.rupiah(sisaDana)}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.teal.shade700,
-                        fontWeight: FontWeight.bold,
-                      ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'SISA DANA:',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Text(
+                          FormatHelper.rupiah(sisaDana),
+                          style: TextStyle(
+                            color: Colors.teal.shade700,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
               const Text(
                 'Nominal Pencairan (Rp):',
-                style: TextStyle(fontWeight: FontWeight.w600),
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               TextField(
                 controller: nominalCtrl,
                 keyboardType: TextInputType.number,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
                 decoration: InputDecoration(
-                  hintText: 'Masukkan nominal...',
                   prefixText: 'Rp ',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
+                  prefixStyle: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black87,
+                    fontSize: 16,
                   ),
-                  contentPadding: const EdgeInsets.all(12),
+                  filled: true,
+                  fillColor: const Color(0xFFF8FAFC),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Colors.teal, width: 2),
+                  ),
+                  contentPadding: const EdgeInsets.all(16),
                 ),
               ),
             ],
           ),
+          actionsPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 16,
+          ),
           actions: [
             TextButton(
               onPressed: isProcessing ? null : () => Navigator.pop(context),
-              child: const Text('Batal'),
+              child: const Text(
+                'Batal',
+                style: TextStyle(
+                  color: Colors.grey,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
             ElevatedButton.icon(
               onPressed: isProcessing
                   ? null
                   : () async {
-                      setDialogState(() => isProcessing = true);
-
                       final nominal =
                           int.tryParse(
                             nominalCtrl.text
@@ -201,7 +282,6 @@ class _PencairanScreenState extends State<PencairanScreen>
                                 .replaceAll(' ', ''),
                           ) ??
                           0;
-
                       if (nominal <= 0) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
@@ -209,7 +289,6 @@ class _PencairanScreenState extends State<PencairanScreen>
                             backgroundColor: Colors.red,
                           ),
                         );
-                        setDialogState(() => isProcessing = false);
                         return;
                       }
                       if (nominal > sisaDana) {
@@ -221,11 +300,11 @@ class _PencairanScreenState extends State<PencairanScreen>
                             backgroundColor: Colors.red,
                           ),
                         );
-                        setDialogState(() => isProcessing = false);
                         return;
                       }
 
-                      // Tembak API
+                      HapticFeedback.heavyImpact();
+                      setDialogState(() => isProcessing = true);
                       final result = await _service.prosesPencairan(
                         item['pengajuan_id'].toString(),
                         nominal,
@@ -244,8 +323,12 @@ class _PencairanScreenState extends State<PencairanScreen>
                       }
                     },
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.teal,
+                backgroundColor: Colors.teal.shade600,
                 foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                elevation: 0,
               ),
               icon: isProcessing
                   ? const SizedBox(
@@ -256,8 +339,11 @@ class _PencairanScreenState extends State<PencairanScreen>
                         strokeWidth: 2,
                       ),
                     )
-                  : const Icon(Icons.send, size: 16),
-              label: Text(isProcessing ? 'Memproses...' : 'Cairkan'),
+                  : const Icon(Icons.send_rounded, size: 16),
+              label: Text(
+                isProcessing ? 'Memproses...' : 'Cairkan',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
           ],
         ),
@@ -266,65 +352,84 @@ class _PencairanScreenState extends State<PencairanScreen>
   }
 
   Future<void> _prosesLpj(dynamic item, String aksi) async {
+    HapticFeedback.mediumImpact();
     bool isProcessing = false;
-
     await showDialog(
       context: context,
       barrierDismissible: false,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(20),
           ),
           title: Row(
             children: [
               Icon(
-                aksi == 'setuju' ? Icons.check_circle : Icons.autorenew,
+                aksi == 'setuju'
+                    ? Icons.check_circle_rounded
+                    : Icons.autorenew_rounded,
                 color: aksi == 'setuju' ? Colors.green : Colors.orange,
               ),
-              const SizedBox(width: 8),
-              Text(aksi == 'setuju' ? 'Setujui LPJ' : 'Kembalikan LPJ'),
+              const SizedBox(width: 10),
+              Text(
+                aksi == 'setuju' ? 'Setujui LPJ' : 'Kembalikan LPJ',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 18,
+                ),
+              ),
             ],
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                padding: const EdgeInsets.all(10),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade100,
-                  borderRadius: BorderRadius.circular(8),
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.grey.shade200),
                 ),
                 child: Text(
                   item['nama_kegiatan'] ?? '-',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
+                  ),
+                  textAlign: TextAlign.center,
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               Text(
                 aksi == 'setuju'
-                    ? 'LPJ ini akan disetujui. Lanjutkan?'
-                    : 'LPJ akan dikembalikan untuk direvisi.',
+                    ? 'Dokumen LPJ ini akan disahkan. Pastikan semua nota telah valid.'
+                    : 'LPJ akan dikembalikan kepada pengusul untuk direvisi.',
                 textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.grey),
               ),
             ],
           ),
           actions: [
             TextButton(
               onPressed: isProcessing ? null : () => Navigator.pop(context),
-              child: const Text('Batal'),
+              child: const Text(
+                'Batal',
+                style: TextStyle(
+                  color: Colors.grey,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
             ElevatedButton(
               onPressed: isProcessing
                   ? null
                   : () async {
+                      HapticFeedback.heavyImpact();
                       setDialogState(() => isProcessing = true);
-
                       final result = await _service.prosesLpj(
                         item['id'].toString(),
                         aksi,
                       );
-
                       if (mounted) {
                         Navigator.pop(context);
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -343,8 +448,15 @@ class _PencairanScreenState extends State<PencairanScreen>
                     ? Colors.green
                     : Colors.orange,
                 foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                elevation: 0,
               ),
-              child: Text(aksi == 'setuju' ? 'Setujui' : 'Kembalikan'),
+              child: Text(
+                aksi == 'setuju' ? 'Sah & Setujui' : 'Revisi',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
           ],
         ),
@@ -352,62 +464,73 @@ class _PencairanScreenState extends State<PencairanScreen>
     );
   }
 
-  // ================= UI HELPER =================
   Color _getStatusPencairanColor(String status) {
-    switch (status) {
-      case 'Lunas':
-        return Colors.green;
-      case 'Bertahap':
-        return Colors.blue;
-      default:
-        return Colors.grey;
-    }
+    if (status == 'Lunas') return Colors.green;
+    if (status == 'Bertahap') return Colors.blue;
+    return Colors.grey;
   }
 
   Color _getStatusLpjColor(String status) {
-    switch (status.toLowerCase()) {
-      case 'diajukan':
-        return Colors.blue;
-      case 'disetujui':
-        return Colors.green;
-      case 'revisi':
-        return Colors.orange;
-      default:
-        return Colors.grey;
-    }
+    if (status.toLowerCase() == 'diajukan') return Colors.blue;
+    if (status.toLowerCase() == 'disetujui') return Colors.green;
+    if (status.toLowerCase() == 'revisi') return Colors.orange;
+    return Colors.grey;
   }
 
-  // ================= BUILDER UTAMA =================
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[50],
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: const Text(
-          'Pencairan & LPJ',
-          style: TextStyle(fontWeight: FontWeight.bold),
+          'Keuangan & LPJ',
+          style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.5),
         ),
-        backgroundColor: Colors.teal,
+        backgroundColor: const Color(0xFF0F766E), // Teal 700
         foregroundColor: Colors.white,
+        elevation: 0,
         bottom: TabBar(
           controller: _tabController,
-          indicatorColor: Colors.white,
+          indicatorColor: Colors.yellowAccent,
+          indicatorWeight: 4,
           labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
+          unselectedLabelColor: Colors.white60,
+          labelStyle: const TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 13,
+          ),
           tabs: const [
-            Tab(icon: Icon(Icons.payments, size: 18), text: 'Pencairan'),
-            Tab(icon: Icon(Icons.receipt_long, size: 18), text: 'LPJ'),
+            Tab(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.account_balance_wallet_rounded, size: 18),
+                  SizedBox(width: 8),
+                  Text('Pencairan'),
+                ],
+              ),
+            ),
+            Tab(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.receipt_long_rounded, size: 18),
+                  SizedBox(width: 8),
+                  Text('Verifikasi LPJ'),
+                ],
+              ),
+            ),
           ],
         ),
       ),
       body: TabBarView(
         controller: _tabController,
+        physics: const BouncingScrollPhysics(),
         children: [_buildPencairanTab(), _buildLpjTab()],
       ),
     );
   }
 
-  // ============ TAB PENCAIRAN UI ============
   Widget _buildPencairanTab() {
     return Column(
       children: [
@@ -416,23 +539,32 @@ class _PencairanScreenState extends State<PencairanScreen>
         Expanded(
           child: _isLoadingPencairan
               ? const Center(
-                  child: CircularProgressIndicator(color: Colors.teal),
+                  child: CircularProgressIndicator(color: Color(0xFF0F766E)),
                 )
               : _listPencairan.isEmpty
-              ? _buildEmpty('Tidak ada data pencairan')
+              ? const Center(
+                  child: Text(
+                    'Tidak ada data pencairan',
+                    style: TextStyle(color: Colors.grey),
+                  ),
+                )
               : RefreshIndicator(
+                  color: const Color(0xFF0F766E),
                   onRefresh: () => _loadPencairan(),
                   child: ListView.builder(
-                    padding: const EdgeInsets.all(16),
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                     itemCount: _listPencairan.length + 1,
                     itemBuilder: (context, index) {
-                      if (index == _listPencairan.length) {
+                      if (index == _listPencairan.length)
                         return _buildPagination(
                           _currentPagePencairan,
                           _totalPagesPencairan,
-                          (page) => _loadPencairan(page: page),
+                          (page) {
+                            HapticFeedback.lightImpact();
+                            _loadPencairan(page: page);
+                          },
                         );
-                      }
                       return _buildPencairanCard(_listPencairan[index]);
                     },
                   ),
@@ -445,49 +577,73 @@ class _PencairanScreenState extends State<PencairanScreen>
   Widget _buildStatistikPencairan() {
     return Container(
       margin: const EdgeInsets.all(16),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Colors.teal.shade700, Colors.teal.shade500],
+        gradient: const LinearGradient(
+          colors: [Color(0xFF0F766E), Color(0xFF115E59)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.teal.withOpacity(0.3),
+            blurRadius: 15,
+            offset: const Offset(0, 5),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Total Dana Cair',
-            style: TextStyle(color: Colors.white70, fontSize: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'TOTAL DANA CAIR',
+                style: TextStyle(
+                  color: Colors.white70,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1,
+                ),
+              ),
+              Icon(
+                Icons.credit_card_rounded,
+                color: Colors.white.withOpacity(0.5),
+                size: 24,
+              ),
+            ],
           ),
+          const SizedBox(height: 8),
           Text(
             FormatHelper.rupiahFull(_statistikPencairan['total_dana_cair']),
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
+              fontSize: 28,
+              fontWeight: FontWeight.w900,
+              fontFamily: 'monospace',
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 20),
           Row(
             children: [
               _buildStatChip(
                 'Belum Cair',
                 '${_statistikPencairan['total_belum_cair'] ?? 0}',
-                Colors.red,
+                Colors.redAccent,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 10),
               _buildStatChip(
                 'Bertahap',
                 '${_statistikPencairan['total_bertahap'] ?? 0}',
-                Colors.blue,
+                Colors.lightBlueAccent,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 10),
               _buildStatChip(
                 'Lunas',
                 '${_statistikPencairan['total_lunas'] ?? 0}',
-                Colors.green,
+                Colors.greenAccent,
               ),
             ],
           ),
@@ -499,24 +655,30 @@ class _PencairanScreenState extends State<PencairanScreen>
   Widget _buildStatChip(String label, String value, Color color) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.15),
-          borderRadius: BorderRadius.circular(8),
+          color: Colors.black.withOpacity(0.2),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: color.withOpacity(0.3)),
         ),
         child: Column(
           children: [
             Text(
               value,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
+              style: TextStyle(
+                color: color,
+                fontWeight: FontWeight.w900,
+                fontSize: 18,
               ),
             ),
+            const SizedBox(height: 2),
             Text(
               label,
-              style: const TextStyle(color: Colors.white70, fontSize: 10),
+              style: const TextStyle(
+                color: Colors.white70,
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ],
         ),
@@ -527,14 +689,14 @@ class _PencairanScreenState extends State<PencairanScreen>
   Widget _buildSearchPencairan() {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      color: Colors.white,
       child: Column(
         children: [
           TextField(
             controller: _searchPencairanCtrl,
             decoration: InputDecoration(
               hintText: 'Cari kegiatan...',
-              prefixIcon: const Icon(Icons.search, color: Colors.teal),
+              hintStyle: const TextStyle(fontSize: 13),
+              prefixIcon: const Icon(Icons.search, color: Color(0xFF0F766E)),
               suffixIcon: _searchPencairanCtrl.text.isNotEmpty
                   ? IconButton(
                       icon: const Icon(Icons.clear),
@@ -544,20 +706,26 @@ class _PencairanScreenState extends State<PencairanScreen>
                       },
                     )
                   : null,
+              filled: true,
+              fillColor: Colors.white,
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide(color: Colors.grey.shade300),
               ),
               contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 10,
+                horizontal: 16,
+                vertical: 12,
               ),
             ),
-            onSubmitted: (_) => _loadPencairan(),
+            onSubmitted: (_) {
+              HapticFeedback.selectionClick();
+              _loadPencairan();
+            },
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
             child: Row(
               children: [
                 _buildFilterChip(
@@ -623,15 +791,23 @@ class _PencairanScreenState extends State<PencairanScreen>
           label,
           style: TextStyle(
             fontSize: 12,
-            color: isSelected ? Colors.white : Colors.grey.shade700,
+            fontWeight: FontWeight.bold,
+            color: isSelected ? Colors.white : const Color(0xFF475569),
           ),
         ),
         selected: isSelected,
-        onSelected: (_) => onTap(value),
+        onSelected: (_) {
+          HapticFeedback.selectionClick();
+          onTap(value);
+        },
         selectedColor: color,
-        backgroundColor: Colors.grey.shade100,
-        checkmarkColor: Colors.white,
-        padding: const EdgeInsets.symmetric(horizontal: 4),
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: BorderSide(color: isSelected ? color : Colors.grey.shade300),
+        ),
+        showCheckmark: false,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       ),
     );
   }
@@ -648,54 +824,75 @@ class _PencairanScreenState extends State<PencairanScreen>
         : 0.0;
 
     return Card(
-      elevation: 2,
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 14),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: Colors.grey.shade200, width: 1.5),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   child: Text(
                     item['nama_kegiatan'] ?? '-',
                     style: const TextStyle(
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w800,
                       fontSize: 14,
+                      color: Color(0xFF0F172A),
+                      height: 1.3,
                     ),
                     overflow: TextOverflow.ellipsis,
+                    maxLines: 2,
                   ),
                 ),
+                const SizedBox(width: 12),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
+                    horizontal: 10,
+                    vertical: 6,
                   ),
                   decoration: BoxDecoration(
                     color: color.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: color.withOpacity(0.5)),
+                    borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    status,
+                    status.toUpperCase(),
                     style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
                       color: color,
+                      letterSpacing: 0.5,
                     ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
-            Text(
-              'Oleh ${item['username'] ?? '-'}',
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
-            ),
             const SizedBox(height: 8),
+            Row(
+              children: [
+                const Icon(Icons.person_rounded, size: 14, color: Colors.grey),
+                const SizedBox(width: 6),
+                Text(
+                  'Oleh ${item['username'] ?? '-'}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Colors.grey,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 14),
+              child: Divider(height: 1, color: Color(0xFFF1F5F9)),
+            ),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -703,12 +900,21 @@ class _PencairanScreenState extends State<PencairanScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'Total RAB',
-                      style: TextStyle(fontSize: 11, color: Colors.grey),
+                      'TOTAL RAB',
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: Colors.grey,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.5,
+                      ),
                     ),
+                    const SizedBox(height: 2),
                     Text(
                       FormatHelper.rupiahFull(item['nominal_pencairan']),
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
                     ),
                   ],
                 ),
@@ -716,53 +922,68 @@ class _PencairanScreenState extends State<PencairanScreen>
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     const Text(
-                      'Sudah Cair',
-                      style: TextStyle(fontSize: 11, color: Colors.grey),
+                      'SUDAH CAIR',
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: Colors.grey,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.5,
+                      ),
                     ),
+                    const SizedBox(height: 2),
                     Text(
                       FormatHelper.rupiahFull(item['total_dicairkan']),
                       style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: Colors.teal,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF0F766E),
+                        fontSize: 13,
                       ),
                     ),
                   ],
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             ClipRRect(
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(10),
               child: LinearProgressIndicator(
                 value: progress.toDouble(),
-                backgroundColor: Colors.grey.shade200,
+                backgroundColor: const Color(0xFFF1F5F9),
                 color: color,
-                minHeight: 6,
+                minHeight: 8,
               ),
             ),
-            const SizedBox(height: 4),
-            Text(
-              'Sisa: ${FormatHelper.rupiahFull(item['sisa_dana'])}',
-              style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Text(
+                'Sisa Dana: ${FormatHelper.rupiahFull(item['sisa_dana'])}',
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: Colors.grey,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
             if (status != 'Lunas') ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: 16),
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   onPressed: () => _prosesPencairan(item),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.teal,
+                    backgroundColor: const Color(0xFF0F766E),
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(10),
                     ),
+                    elevation: 0,
                   ),
-                  icon: const Icon(Icons.payments, size: 16),
+                  icon: const Icon(Icons.send_rounded, size: 16),
                   label: const Text(
                     'Cairkan Dana',
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                    style: TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ),
               ),
@@ -773,18 +994,17 @@ class _PencairanScreenState extends State<PencairanScreen>
     );
   }
 
-  // ============ TAB LPJ UI ============
   Widget _buildLpjTab() {
     return Column(
       children: [
         Container(
           padding: const EdgeInsets.all(16),
-          color: Colors.white,
           child: TextField(
             controller: _searchLpjCtrl,
             decoration: InputDecoration(
               hintText: 'Cari LPJ...',
-              prefixIcon: const Icon(Icons.search, color: Colors.teal),
+              hintStyle: const TextStyle(fontSize: 13),
+              prefixIcon: const Icon(Icons.search, color: Color(0xFF0F766E)),
               suffixIcon: _searchLpjCtrl.text.isNotEmpty
                   ? IconButton(
                       icon: const Icon(Icons.clear),
@@ -794,38 +1014,55 @@ class _PencairanScreenState extends State<PencairanScreen>
                       },
                     )
                   : null,
+              filled: true,
+              fillColor: Colors.white,
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide(color: Colors.grey.shade300),
               ),
               contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 10,
+                horizontal: 16,
+                vertical: 12,
               ),
             ),
-            onSubmitted: (_) => _loadLpj(),
+            onSubmitted: (_) {
+              HapticFeedback.selectionClick();
+              _loadLpj();
+            },
           ),
         ),
         Expanded(
           child: _isLoadingLpj
               ? const Center(
-                  child: CircularProgressIndicator(color: Colors.teal),
+                  child: CircularProgressIndicator(color: Color(0xFF0F766E)),
                 )
               : _listLpj.isEmpty
-              ? _buildEmpty('Tidak ada LPJ menunggu verifikasi')
+              ? const Center(
+                  child: Text(
+                    'Tidak ada LPJ menunggu verifikasi',
+                    style: TextStyle(color: Colors.grey),
+                  ),
+                )
               : RefreshIndicator(
+                  color: const Color(0xFF0F766E),
                   onRefresh: () => _loadLpj(),
                   child: ListView.builder(
-                    padding: const EdgeInsets.all(16),
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
                     itemCount: _listLpj.length + 1,
                     itemBuilder: (context, index) {
-                      if (index == _listLpj.length) {
+                      if (index == _listLpj.length)
                         return _buildPagination(
                           _currentPageLpj,
                           _totalPagesLpj,
-                          (page) => _loadLpj(page: page),
+                          (page) {
+                            HapticFeedback.lightImpact();
+                            _loadLpj(page: page);
+                          },
                         );
-                      }
                       return _buildLpjCard(_listLpj[index]);
                     },
                   ),
@@ -840,119 +1077,161 @@ class _PencairanScreenState extends State<PencairanScreen>
     final color = _getStatusLpjColor(status);
 
     return Card(
-      elevation: 2,
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 14),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: Colors.grey.shade200, width: 1.5),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   child: Text(
                     item['nama_kegiatan'] ?? '-',
                     style: const TextStyle(
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w800,
                       fontSize: 14,
+                      color: Color(0xFF0F172A),
+                      height: 1.3,
                     ),
                     overflow: TextOverflow.ellipsis,
+                    maxLines: 2,
                   ),
                 ),
+                const SizedBox(width: 12),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
+                    horizontal: 10,
+                    vertical: 6,
                   ),
                   decoration: BoxDecoration(
                     color: color.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: color.withOpacity(0.5)),
+                    borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    status,
+                    status.toUpperCase(),
                     style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
                       color: color,
+                      letterSpacing: 0.5,
                     ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              'Oleh ${item['username'] ?? '-'}',
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
-            ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 12),
             Row(
               children: [
-                const Icon(Icons.payments, size: 14, color: Colors.teal),
-                const SizedBox(width: 4),
+                const Icon(Icons.person_rounded, size: 14, color: Colors.grey),
+                const SizedBox(width: 6),
                 Text(
-                  FormatHelper.rupiah(item['nominal_dicairkan']),
+                  'Oleh ${item['username'] ?? '-'}',
                   style: const TextStyle(
-                    color: Colors.teal,
+                    fontSize: 12,
+                    color: Colors.grey,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
             ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                const Icon(
+                  Icons.account_balance_wallet_rounded,
+                  size: 14,
+                  color: Colors.teal,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  FormatHelper.rupiah(item['nominal_dicairkan']),
+                  style: const TextStyle(
+                    color: Colors.teal,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
             if (item['tanggal_batas_lpj'] != null) ...[
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
               Row(
                 children: [
                   const Icon(
-                    Icons.calendar_today,
-                    size: 12,
+                    Icons.calendar_month_rounded,
+                    size: 14,
                     color: Colors.grey,
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 6),
                   Text(
                     'Batas: ${FormatHelper.tanggalWaktu(item['tanggal_batas_lpj'])}',
-                    style: const TextStyle(fontSize: 11, color: Colors.grey),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: Colors.grey,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ],
               ),
             ],
-            const SizedBox(height: 10),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 14),
+              child: Divider(height: 1, color: Color(0xFFF1F5F9)),
+            ),
             Row(
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: () => _prosesLpj(item, 'revisi'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.orange,
-                      side: const BorderSide(color: Colors.orange),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
+                      foregroundColor: Colors.orange.shade700,
+                      side: BorderSide(
+                        color: Colors.orange.shade300,
+                        width: 1.5,
                       ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
-                    icon: const Icon(Icons.autorenew, size: 16),
+                    icon: const Icon(Icons.autorenew_rounded, size: 16),
                     label: const Text(
-                      'Kembalikan',
-                      style: TextStyle(fontSize: 12),
+                      'Revisi',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 12),
                 Expanded(
                   child: ElevatedButton.icon(
                     onPressed: () => _prosesLpj(item, 'setuju'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.green,
+                      backgroundColor: Colors.green.shade600,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(10),
                       ),
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
-                    icon: const Icon(Icons.check, size: 16),
+                    icon: const Icon(Icons.check_rounded, size: 16),
                     label: const Text(
-                      'Setujui LPJ',
-                      style: TextStyle(fontSize: 12),
+                      'Sah & Setujui',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                 ),
@@ -973,31 +1252,18 @@ class _PencairanScreenState extends State<PencairanScreen>
         children: [
           IconButton(
             onPressed: current > 1 ? () => onTap(current - 1) : null,
-            icon: const Icon(Icons.chevron_left),
-            color: Colors.teal,
+            icon: const Icon(Icons.chevron_left_rounded),
+            color: const Color(0xFF0F766E),
           ),
           Text(
             '$current / $total',
-            style: const TextStyle(fontWeight: FontWeight.bold),
+            style: const TextStyle(fontWeight: FontWeight.w900),
           ),
           IconButton(
             onPressed: current < total ? () => onTap(current + 1) : null,
-            icon: const Icon(Icons.chevron_right),
-            color: Colors.teal,
+            icon: const Icon(Icons.chevron_right_rounded),
+            color: const Color(0xFF0F766E),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildEmpty(String message) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.inbox, size: 64, color: Colors.grey.shade300),
-          const SizedBox(height: 16),
-          Text(message, style: const TextStyle(color: Colors.grey)),
         ],
       ),
     );

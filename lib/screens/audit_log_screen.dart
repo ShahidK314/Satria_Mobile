@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/audit_log_service.dart';
@@ -13,65 +14,54 @@ class AuditLogScreen extends StatefulWidget {
 
 class _AuditLogScreenState extends State<AuditLogScreen> {
   final AuditLogService _service = AuditLogService();
-  final ScrollController _scrollController = ScrollController();
-  final TextEditingController _searchCtrl = TextEditingController();
+
+  // Controller untuk Filter
+  final TextEditingController _userCtrl = TextEditingController();
+  final TextEditingController _aksiCtrl = TextEditingController();
+  final TextEditingController _tanggalCtrl = TextEditingController();
 
   List<dynamic> _logs = [];
   bool _isLoading = true;
-  bool _isFetchingMore = false;
 
+  // Variabel Paginasi
   int _currentPage = 1;
   int _totalPages = 1;
   int _totalItems = 0;
+
+  // Status Panel Filter
+  bool _isFilterExpanded = false;
 
   @override
   void initState() {
     super.initState();
     _loadData(page: 1);
-    _scrollController.addListener(_onScroll);
   }
 
   @override
   void dispose() {
-    _searchCtrl.dispose();
-    _scrollController.dispose();
+    _userCtrl.dispose();
+    _aksiCtrl.dispose();
+    _tanggalCtrl.dispose();
     super.dispose();
   }
 
-  void _onScroll() {
-    if (_scrollController.position.pixels >=
-        _scrollController.position.maxScrollExtent - 50) {
-      if (!_isLoading && !_isFetchingMore && _currentPage < _totalPages) {
-        _loadData(page: _currentPage + 1);
-      }
-    }
-  }
-
-  Future<void> _loadData({required int page, bool isRefresh = false}) async {
-    if (page == 1) {
-      setState(() => _isLoading = true);
-    } else {
-      setState(() => _isFetchingMore = true);
-    }
+  Future<void> _loadData({required int page}) async {
+    setState(() => _isLoading = true);
 
     final result = await _service.fetchLogs(
-      search: _searchCtrl.text,
       page: page,
+      user: _userCtrl.text.trim(),
+      aksi: _aksiCtrl.text.trim(),
+      tanggal: _tanggalCtrl.text.trim(), // Format: YYYY-MM-DD
     );
 
     if (mounted) {
       setState(() {
         if (result['status'] == 'success') {
           final responseData = result['data'];
-          List<dynamic> newData = [];
 
-          if (responseData is List) {
-            newData = responseData;
-            _currentPage = 1;
-            _totalPages = 1;
-            _totalItems = newData.length;
-          } else if (responseData is Map<String, dynamic>) {
-            newData = responseData['data'] ?? [];
+          if (responseData is Map<String, dynamic>) {
+            _logs = responseData['data'] ?? [];
             _currentPage =
                 int.tryParse(
                   responseData['current_page']?.toString() ??
@@ -93,12 +83,11 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
                       '0',
                 ) ??
                 0;
-          }
-
-          if (page == 1 || isRefresh) {
-            _logs = newData;
-          } else {
-            _logs.addAll(newData);
+          } else if (responseData is List) {
+            _logs = responseData;
+            _currentPage = 1;
+            _totalPages = 1;
+            _totalItems = _logs.length;
           }
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -109,31 +98,95 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
           );
         }
         _isLoading = false;
-        _isFetchingMore = false;
       });
     }
   }
 
+  // Fungsi Pilih Tanggal
+  Future<void> _pilihTanggal(BuildContext context) async {
+    HapticFeedback.selectionClick();
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now(),
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now(),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: Color(0xFF1E293B), // Navy color
+              onPrimary: Colors.white,
+              onSurface: Color(0xFF0F172A),
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (picked != null) {
+      setState(() {
+        // Format YYYY-MM-DD untuk API
+        String formattedDate =
+            "${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}";
+        _tanggalCtrl.text = formattedDate;
+      });
+    }
+  }
+
+  void _resetFilter() {
+    HapticFeedback.lightImpact();
+    setState(() {
+      _userCtrl.clear();
+      _aksiCtrl.clear();
+      _tanggalCtrl.clear();
+    });
+    _loadData(page: 1);
+  }
+
   Future<void> _clearLogs() async {
+    HapticFeedback.heavyImpact();
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Bersihkan Log'),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.warning_rounded, color: Colors.red),
+            SizedBox(width: 8),
+            Text(
+              'Bersihkan Log',
+              style: TextStyle(fontWeight: FontWeight.w900),
+            ),
+          ],
+        ),
         content: const Text(
           'Apakah Anda yakin ingin menghapus SELURUH riwayat log sistem? Tindakan ini tidak dapat dibatalkan.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
+            child: const Text(
+              'Batal',
+              style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold),
+            ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Ya, Hapus Semua'),
+            child: const Text(
+              'Ya, Hapus Semua',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ],
       ),
@@ -142,7 +195,6 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     if (confirm == true) {
       setState(() => _isLoading = true);
       final result = await _service.clearAllLogs();
-
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -152,54 +204,50 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
                 : Colors.red,
           ),
         );
-        _loadData(page: 1, isRefresh: true);
+        _loadData(page: 1);
       }
     }
   }
 
-  // 👇 FUNGSI EXPORT CSV MENGGUNAKAN URL LAUNCHER 👇
   Future<void> _exportCsv() async {
+    HapticFeedback.lightImpact();
     try {
       SharedPreferences prefs = await SharedPreferences.getInstance();
       String? token = prefs.getString('token');
-
-      // Trik ninja injeksi token agar langsung terunduh tanpa login
       final String baseUrl = 'http://10.0.2.2:8000/api';
       final url = Uri.parse('$baseUrl/audit-log/export?token=$token');
-
       await launchUrl(url, mode: LaunchMode.externalApplication);
     } catch (e) {
-      if (mounted) {
+      if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Gagal mengunduh CSV.'),
             backgroundColor: Colors.red,
           ),
         );
-      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[50],
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: const Text(
           'Log Audit Sistem',
-          style: TextStyle(fontWeight: FontWeight.bold),
+          style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.5),
         ),
-        backgroundColor: Colors.blueGrey[800],
+        backgroundColor: const Color(0xFF1E293B), // Navy/Slate 800
         foregroundColor: Colors.white,
+        elevation: 0,
         actions: [
-          // 👇 TOMBOL EXPORT CSV BARU 👇
           IconButton(
-            icon: const Icon(Icons.file_download),
+            icon: const Icon(Icons.file_download_rounded),
             tooltip: 'Export ke CSV',
             onPressed: _exportCsv,
           ),
           IconButton(
-            icon: const Icon(Icons.delete_sweep),
+            icon: const Icon(Icons.delete_sweep_rounded),
             tooltip: 'Bersihkan Semua Log',
             onPressed: _clearLogs,
           ),
@@ -207,136 +255,465 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
       ),
       body: Column(
         children: [
+          // PANEL FILTER (Bisa Dilipat/Expandable)
           Container(
-            padding: const EdgeInsets.all(16),
-            color: Colors.white,
-            child: TextField(
-              controller: _searchCtrl,
-              decoration: InputDecoration(
-                hintText: 'Cari aktivitas atau nama user...',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _searchCtrl.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear),
-                        onPressed: () {
-                          _searchCtrl.clear();
-                          _loadData(page: 1, isRefresh: true);
-                        },
-                      )
-                    : null,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: const Border(
+                bottom: BorderSide(color: Color(0xFFE2E8F0)),
               ),
-              onSubmitted: (_) => _loadData(page: 1, isRefresh: true),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.02),
+                  blurRadius: 4,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Theme(
+              data: Theme.of(context).copyWith(
+                dividerColor: Colors.transparent,
+              ), // Hilangkan garis bawaan ExpansionTile
+              child: ExpansionTile(
+                initiallyExpanded: _isFilterExpanded,
+                onExpansionChanged: (val) {
+                  HapticFeedback.selectionClick();
+                  setState(() => _isFilterExpanded = val);
+                },
+                leading: Icon(
+                  Icons.filter_alt_rounded,
+                  color: _isFilterExpanded
+                      ? Colors.blue
+                      : const Color(0xFF475569),
+                ),
+                title: const Text(
+                  'Pencarian Lanjutan',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                ),
+                subtitle: Text(
+                  'Filter User, Aksi, atau Tanggal',
+                  style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
+                ),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _buildFilterInput(
+                                'Filter User',
+                                _userCtrl,
+                                Icons.person_rounded,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _buildFilterInput(
+                                'Filter Aksi',
+                                _aksiCtrl,
+                                Icons.settings_rounded,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            // Date Picker Input
+                            Expanded(
+                              flex: 2,
+                              child: InkWell(
+                                onTap: () => _pilihTanggal(context),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 14,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF1F5F9),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.calendar_month_rounded,
+                                        size: 16,
+                                        color: Color(0xFF64748B),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        _tanggalCtrl.text.isEmpty
+                                            ? 'YYYY-MM-DD'
+                                            : _tanggalCtrl.text,
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          color: _tanggalCtrl.text.isEmpty
+                                              ? Colors.grey.shade500
+                                              : const Color(0xFF0F172A),
+                                          fontWeight: _tanggalCtrl.text.isEmpty
+                                              ? FontWeight.normal
+                                              : FontWeight.bold,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            // Tombol Aksi
+                            Expanded(
+                              flex: 1,
+                              child: ElevatedButton(
+                                onPressed: () {
+                                  HapticFeedback.mediumImpact();
+                                  _loadData(page: 1);
+                                },
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Colors.blueAccent,
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 14,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  elevation: 0,
+                                ),
+                                child: const Text(
+                                  'Filter',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Container(
+                              decoration: BoxDecoration(
+                                color: Colors.red.shade50,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: IconButton(
+                                onPressed: _resetFilter,
+                                icon: const Icon(
+                                  Icons.refresh_rounded,
+                                  color: Colors.red,
+                                ),
+                                tooltip: 'Reset Filter',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
 
-          if (_totalItems > 0 && !_isLoading && _currentPage == 1)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(
-                'Menampilkan $_totalItems aktivitas',
-                style: TextStyle(
-                  color: Colors.grey[600],
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                ),
+          if (_totalItems > 0 && !_isLoading)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Total Aktivitas: $_totalItems',
+                    style: const TextStyle(
+                      color: Color(0xFF64748B),
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    'Hal $_currentPage dari $_totalPages',
+                    style: const TextStyle(
+                      color: Color(0xFF64748B),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
             ),
 
+          // DAFTAR LOG AUDIT
           Expanded(
-            child: _isLoading && _currentPage == 1
-                ? Center(
-                    child: CircularProgressIndicator(
-                      color: Colors.blueGrey[800],
-                    ),
+            child: _isLoading
+                ? const Center(
+                    child: CircularProgressIndicator(color: Color(0xFF1E293B)),
                   )
                 : _logs.isEmpty
-                ? const Center(child: Text('Tidak ada log aktivitas.'))
-                : RefreshIndicator(
-                    onRefresh: () => _loadData(page: 1, isRefresh: true),
-                    child: ListView.builder(
-                      controller: _scrollController,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      itemCount: _logs.length + (_isFetchingMore ? 1 : 0),
-                      itemBuilder: (context, index) {
-                        if (index == _logs.length) {
-                          return const Padding(
-                            padding: EdgeInsets.all(16.0),
-                            child: Center(child: CircularProgressIndicator()),
-                          );
-                        }
-
-                        final log = _logs[index];
-                        return Card(
-                          elevation: 1,
-                          margin: const EdgeInsets.only(bottom: 10),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            side: BorderSide(color: Colors.grey.shade300),
+                ? Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(20),
+                          decoration: BoxDecoration(
+                            color: Colors.blueGrey.shade50,
+                            shape: BoxShape.circle,
                           ),
-                          child: ListTile(
-                            leading: CircleAvatar(
-                              backgroundColor: Colors.blueGrey.shade100,
-                              child: Icon(
-                                Icons.history,
-                                color: Colors.blueGrey.shade800,
-                                size: 20,
-                              ),
+                          child: Icon(
+                            Icons.security_rounded,
+                            size: 64,
+                            color: Colors.blueGrey.shade300,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Sistem Aman',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Tidak ada log aktivitas mencurigakan.',
+                          style: TextStyle(color: Colors.grey),
+                        ),
+                      ],
+                    ),
+                  )
+                : RefreshIndicator(
+                    color: const Color(0xFF1E293B),
+                    onRefresh: () => _loadData(page: 1),
+                    child: ListView.builder(
+                      physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsets.all(16),
+                      itemCount: _logs.length,
+                      itemBuilder: (context, index) {
+                        final log = _logs[index];
+
+                        bool isWarning =
+                            log['aksi'].toString().toLowerCase().contains(
+                              'hapus',
+                            ) ||
+                            log['aksi'].toString().toLowerCase().contains(
+                              'delete',
+                            );
+
+                        return Card(
+                          elevation: 0,
+                          margin: const EdgeInsets.only(bottom: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: BorderSide(
+                              color: isWarning
+                                  ? Colors.red.shade100
+                                  : Colors.grey.shade200,
+                              width: 1,
                             ),
-                            title: Text(
-                              log['aksi'] ?? '-',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14,
-                              ),
-                            ),
-                            subtitle: Column(
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const SizedBox(height: 4),
-                                Text(
-                                  'User: ${log['nama'] ?? log['username'] ?? 'Sistem'}',
-                                  style: TextStyle(
-                                    color: Colors.grey[800],
-                                    fontSize: 12,
+                                Container(
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: isWarning
+                                        ? Colors.red.shade50
+                                        : const Color(0xFFF1F5F9),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Icon(
+                                    isWarning
+                                        ? Icons.warning_rounded
+                                        : Icons.terminal_rounded,
+                                    color: isWarning
+                                        ? Colors.red
+                                        : const Color(0xFF475569),
+                                    size: 20,
                                   ),
                                 ),
-                                Text(
-                                  'IP: ${log['ip_address'] ?? '-'}',
-                                  style: const TextStyle(
-                                    color: Colors.blue,
-                                    fontSize: 11,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  log['created_at'] != null
-                                      ? FormatHelper.tanggalWaktu(
-                                          log['created_at'],
-                                        )
-                                      : '-',
-                                  style: const TextStyle(
-                                    color: Colors.grey,
-                                    fontSize: 10,
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        log['aksi'] ?? '-',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 13,
+                                          color: isWarning
+                                              ? Colors.red.shade700
+                                              : const Color(0xFF0F172A),
+                                          height: 1.3,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Row(
+                                        children: [
+                                          const Icon(
+                                            Icons.person_outline,
+                                            size: 12,
+                                            color: Colors.grey,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Expanded(
+                                            child: Text(
+                                              log['nama'] ??
+                                                  log['username'] ??
+                                                  'Sistem',
+                                              style: const TextStyle(
+                                                color: Color(0xFF475569),
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Row(
+                                        children: [
+                                          const Icon(
+                                            Icons.wifi_rounded,
+                                            size: 12,
+                                            color: Colors.blueAccent,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            'IP: ${log['ip_address'] ?? '-'}',
+                                            style: const TextStyle(
+                                              color: Colors.blueAccent,
+                                              fontSize: 11,
+                                              fontFamily: 'monospace',
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                          const Spacer(),
+                                          Text(
+                                            log['created_at'] != null
+                                                ? FormatHelper.tanggalWaktu(
+                                                    log['created_at'],
+                                                  )
+                                                : '-',
+                                            style: const TextStyle(
+                                              color: Colors.grey,
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
                             ),
-                            isThreeLine: true,
                           ),
                         );
                       },
                     ),
                   ),
+          ),
+
+          // KONTROL PAGINASI BAWAH
+          if (_totalPages > 1 && !_isLoading) _buildPagination(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilterInput(
+    String hint,
+    TextEditingController controller,
+    IconData icon,
+  ) {
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: TextField(
+        controller: controller,
+        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+        decoration: InputDecoration(
+          hintText: hint,
+          hintStyle: TextStyle(
+            fontSize: 13,
+            color: Colors.grey.shade500,
+            fontWeight: FontWeight.normal,
+          ),
+          prefixIcon: Icon(icon, size: 16, color: const Color(0xFF64748B)),
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 10,
+            vertical: 14,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPagination() {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: const Border(top: BorderSide(color: Color(0xFFF1F5F9))),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.02),
+            blurRadius: 4,
+            offset: const Offset(0, -2),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          IconButton(
+            icon: const Icon(Icons.chevron_left_rounded, size: 28),
+            color: Colors.blueAccent,
+            disabledColor: Colors.grey.shade300,
+            onPressed: _currentPage > 1
+                ? () {
+                    HapticFeedback.lightImpact();
+                    _loadData(page: _currentPage - 1);
+                  }
+                : null,
+          ),
+          const SizedBox(width: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            decoration: BoxDecoration(
+              color: Colors.blue.shade50,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              'Halaman $_currentPage',
+              style: const TextStyle(
+                fontWeight: FontWeight.w900,
+                fontSize: 13,
+                color: Colors.blueAccent,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          IconButton(
+            icon: const Icon(Icons.chevron_right_rounded, size: 28),
+            color: Colors.blueAccent,
+            disabledColor: Colors.grey.shade300,
+            onPressed: _currentPage < _totalPages
+                ? () {
+                    HapticFeedback.lightImpact();
+                    _loadData(page: _currentPage + 1);
+                  }
+                : null,
           ),
         ],
       ),

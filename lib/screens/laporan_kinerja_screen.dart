@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../services/laporan_service.dart';
 import '../utils/format_helper.dart';
 
@@ -12,7 +13,6 @@ class LaporanKinerjaScreen extends StatefulWidget {
 class _LaporanKinerjaScreenState extends State<LaporanKinerjaScreen> {
   final LaporanService _service = LaporanService();
   bool _isLoading = true;
-
   Map<String, dynamic> _dataStats = {};
   dynamic _dataKategori = [];
 
@@ -44,22 +44,19 @@ class _LaporanKinerjaScreenState extends State<LaporanKinerjaScreen> {
     }
   }
 
-  // 1. Membaca data berdasarkan 'nama_kategori'
   Map<String, dynamic> _getKategoriData(String keyword) {
     if (_dataKategori is List) {
       for (var item in (_dataKategori as List)) {
         if (item is Map) {
           String nama = item['nama_kategori']?.toString() ?? '';
-          if (nama.toLowerCase().contains(keyword.toLowerCase())) {
+          if (nama.toLowerCase().contains(keyword.toLowerCase()))
             return Map<String, dynamic>.from(item);
-          }
         }
       }
     }
     return {'total_anggaran': 0};
   }
 
-  // 2. Menghitung total semua anggaran untuk rumus persentase
   double _hitungTotalSemuaKategori() {
     double total = 0;
     if (_dataKategori is List) {
@@ -78,68 +75,84 @@ class _LaporanKinerjaScreenState extends State<LaporanKinerjaScreen> {
     double totalSemuaKategori = _hitungTotalSemuaKategori();
 
     return Scaffold(
-      backgroundColor: Colors.grey[100],
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: const Text(
           'Laporan Kinerja',
-          style: TextStyle(fontWeight: FontWeight.bold),
+          style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.5),
         ),
-        backgroundColor: Colors.blue[700],
+        backgroundColor: const Color(0xFF1E293B), // Navy Blue
         foregroundColor: Colors.white,
+        elevation: 0,
         actions: [
-          IconButton(icon: const Icon(Icons.refresh), onPressed: _loadData),
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              _loadData();
+            },
+          ),
         ],
       ),
       body: _isLoading
-          ? Center(child: CircularProgressIndicator(color: Colors.blue[700]))
+          ? const Center(
+              child: CircularProgressIndicator(color: Colors.blueAccent),
+            )
           : RefreshIndicator(
+              color: Colors.blueAccent,
               onRefresh: _loadData,
               child: SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(16),
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
+                ),
+                padding: const EdgeInsets.all(20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
                       'Rekapitulasi Tahun Berjalan',
                       style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black87,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF0F172A),
                       ),
                     ),
-                    const SizedBox(height: 16),
-
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Statistik realisasi anggaran dan kegiatan',
+                      style: TextStyle(fontSize: 13, color: Colors.grey),
+                    ),
+                    const SizedBox(height: 20),
                     GridView.count(
                       crossAxisCount: 2,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
+                      crossAxisSpacing: 16,
+                      mainAxisSpacing: 16,
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      childAspectRatio: 1.1,
+                      childAspectRatio: 1.05,
                       children: [
                         _buildSummaryCard(
                           'Total Kegiatan',
                           _dataStats['total_usulan']?.toString() ?? '0',
                           'Semua Status',
-                          Colors.blue,
-                          Icons.assignment,
+                          Colors.blueAccent,
+                          Icons.assignment_rounded,
                         ),
                         _buildSummaryCard(
                           'Kegiatan Selesai',
                           _dataStats['selesai']?.toString() ?? '0',
                           'Fully Audited',
-                          Colors.green,
-                          Icons.check_circle,
+                          Colors.greenAccent,
+                          Icons.check_circle_rounded,
                         ),
                         _buildSummaryCard(
-                          'Total RAB Diajukan',
+                          'Total RAB',
                           FormatHelper.rupiah(
                             _dataStats['total_rab_diajukan'] ?? 0,
                           ),
-                          'Estimasi Anggaran',
-                          Colors.purple,
-                          Icons.account_balance_wallet,
+                          'Estimasi Dana',
+                          Colors.purpleAccent,
+                          Icons.account_balance_wallet_rounded,
                         ),
                         _buildSummaryCard(
                           'Dana Terserap',
@@ -147,57 +160,73 @@ class _LaporanKinerjaScreenState extends State<LaporanKinerjaScreen> {
                             _dataStats['total_dana_lpj_disetujui'] ?? 0,
                           ),
                           'LPJ Disetujui',
-                          Colors.orange,
-                          Icons.monetization_on,
+                          Colors.orangeAccent,
+                          Icons.monetization_on_rounded,
                         ),
                       ],
                     ),
-
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 32),
                     const Text(
-                      'Distribusi Anggaran per Kategori',
+                      'Distribusi Anggaran',
                       style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black87,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF0F172A),
                       ),
                     ),
-                    const SizedBox(height: 12),
-
-                    Card(
-                      elevation: 2,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: Colors.grey.shade200),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.03),
+                            blurRadius: 15,
+                            offset: const Offset(0, 5),
+                          ),
+                        ],
                       ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          children: [
-                            _buildProgressBar(
-                              'Belanja Barang',
-                              _getKategoriData('barang'),
-                              Colors.blue,
-                              totalSemuaKategori,
+                      child: Column(
+                        children: [
+                          _buildProgressBar(
+                            'Belanja Barang',
+                            _getKategoriData('barang'),
+                            Colors.blueAccent,
+                            totalSemuaKategori,
+                          ),
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 16),
+                            child: Divider(
+                              color: Color(0xFFF1F5F9),
+                              thickness: 1.5,
                             ),
-                            const Divider(height: 30),
-                            _buildProgressBar(
-                              'Belanja Jasa',
-                              _getKategoriData('jasa'),
-                              Colors.green,
-                              totalSemuaKategori,
+                          ),
+                          _buildProgressBar(
+                            'Belanja Jasa',
+                            _getKategoriData('jasa'),
+                            Colors.greenAccent,
+                            totalSemuaKategori,
+                          ),
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 16),
+                            child: Divider(
+                              color: Color(0xFFF1F5F9),
+                              thickness: 1.5,
                             ),
-                            const Divider(height: 30),
-                            _buildProgressBar(
-                              'Belanja Perjalanan',
-                              _getKategoriData('perjalanan'),
-                              Colors.orange,
-                              totalSemuaKategori,
-                            ),
-                          ],
-                        ),
+                          ),
+                          _buildProgressBar(
+                            'Belanja Perjalanan',
+                            _getKategoriData('perjalanan'),
+                            Colors.orangeAccent,
+                            totalSemuaKategori,
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 40),
                   ],
                 ),
               ),
@@ -209,20 +238,20 @@ class _LaporanKinerjaScreenState extends State<LaporanKinerjaScreen> {
     String title,
     String value,
     String subtitle,
-    MaterialColor color,
+    Color color,
     IconData icon,
   ) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.shade100),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.grey.shade200),
         boxShadow: [
           BoxShadow(
-            color: color.withOpacity(0.1),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
+            color: color.withOpacity(0.08),
+            blurRadius: 15,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
@@ -230,42 +259,41 @@ class _LaporanKinerjaScreenState extends State<LaporanKinerjaScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.grey[600],
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              Icon(icon, size: 16, color: color),
-            ],
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: color.withOpacity(0.1),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 20, color: color),
           ),
           const Spacer(),
           Text(
             value,
             style: TextStyle(
-              fontSize: 20,
+              fontSize: 22,
               fontWeight: FontWeight.w900,
-              color: color.shade700,
+              color: const Color(0xFF1E293B).withOpacity(0.9),
+              letterSpacing: -0.5,
             ),
           ),
-          const Spacer(),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(
-              color: color.shade50,
-              borderRadius: BorderRadius.circular(4),
+          const SizedBox(height: 4),
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF64748B),
             ),
-            child: Text(
-              subtitle,
-              style: TextStyle(fontSize: 9, color: color.shade700),
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            subtitle,
+            style: TextStyle(
+              fontSize: 10,
+              color: color,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],
@@ -273,7 +301,6 @@ class _LaporanKinerjaScreenState extends State<LaporanKinerjaScreen> {
     );
   }
 
-  // 3. Kalkulasi Progress Bar dan Persentase
   Widget _buildProgressBar(
     String title,
     Map<String, dynamic> dataKategori,
@@ -283,8 +310,6 @@ class _LaporanKinerjaScreenState extends State<LaporanKinerjaScreen> {
     double amount =
         double.tryParse(dataKategori['total_anggaran']?.toString() ?? '0') ??
         0.0;
-
-    // Rumus persentase
     double percentage = totalSemua > 0 ? (amount / totalSemua) * 100 : 0.0;
     double progressValue = totalSemua > 0 ? (amount / totalSemua) : 0.0;
 
@@ -296,22 +321,30 @@ class _LaporanKinerjaScreenState extends State<LaporanKinerjaScreen> {
           children: [
             Text(
               title,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              style: const TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 13,
+                color: Color(0xFF1E293B),
+              ),
             ),
             Text(
               '${percentage.toStringAsFixed(1)}%',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              style: TextStyle(
+                fontWeight: FontWeight.w900,
+                fontSize: 13,
+                color: color,
+              ),
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         ClipRRect(
           borderRadius: BorderRadius.circular(10),
           child: LinearProgressIndicator(
             value: progressValue.clamp(0.0, 1.0),
-            backgroundColor: Colors.grey[200],
+            backgroundColor: const Color(0xFFF1F5F9),
             color: color,
-            minHeight: 10,
+            minHeight: 8,
           ),
         ),
         const SizedBox(height: 8),
@@ -319,7 +352,11 @@ class _LaporanKinerjaScreenState extends State<LaporanKinerjaScreen> {
           alignment: Alignment.centerRight,
           child: Text(
             FormatHelper.rupiahFull(amount),
-            style: TextStyle(color: Colors.grey[600], fontSize: 11),
+            style: const TextStyle(
+              color: Color(0xFF64748B),
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
       ],

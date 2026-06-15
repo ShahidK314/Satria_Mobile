@@ -6,21 +6,29 @@ class AuditLogService {
   static const String baseUrl = 'http://10.0.2.2:8000/api';
 
   // Mengambil daftar Log dengan pagination & pencarian
+  // Update parameter fungsi fetchLogs
   Future<Map<String, dynamic>> fetchLogs({
-    String search = '',
     int page = 1,
+    String user = '',
+    String aksi = '',
+    String tanggal = '',
   }) async {
     try {
       SharedPreferences prefs = await SharedPreferences.getInstance();
       String? token = prefs.getString('token');
 
-      String url = '$baseUrl/audit-log?page=$page';
-      if (search.isNotEmpty)
-        url +=
-            '&q=$search'; // Asumsi parameter pencarian adalah 'q' atau 'search'
+      // Menyusun Query Parameters untuk URL
+      final queryParams = <String>[];
+      queryParams.add('page=$page');
+      if (user.isNotEmpty) queryParams.add('user=$user');
+      if (aksi.isNotEmpty) queryParams.add('aksi=$aksi');
+      if (tanggal.isNotEmpty) queryParams.add('tanggal=$tanggal');
+
+      final queryString = queryParams.join('&');
+      final url = Uri.parse('$baseUrl/audit-log?$queryString');
 
       final response = await http.get(
-        Uri.parse(url),
+        url,
         headers: {
           'Accept': 'application/json',
           'Authorization': 'Bearer $token',
@@ -28,11 +36,12 @@ class AuditLogService {
       );
 
       if (response.statusCode == 200) {
-        return json.decode(response.body);
+        return {'status': 'success', 'data': jsonDecode(response.body)};
+      } else {
+        return {'status': 'error', 'message': 'Gagal memuat log'};
       }
-      return {'status': 'error', 'message': 'Gagal memuat data log audit.'};
     } catch (e) {
-      return {'status': 'error', 'message': 'Koneksi error: $e'};
+      return {'status': 'error', 'message': 'Kesalahan jaringan: $e'};
     }
   }
 

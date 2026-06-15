@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../services/approval_service.dart';
 import '../utils/format_helper.dart';
-import 'usulan_detail_screen.dart'; // 👇 IMPORT HALAMAN DETAIL
+import 'usulan_detail_screen.dart';
 
 class ApprovalScreen extends StatefulWidget {
   const ApprovalScreen({super.key});
@@ -25,6 +26,9 @@ class _ApprovalScreenState extends State<ApprovalScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _tabController.addListener(() {
+      if (_tabController.indexIsChanging) HapticFeedback.lightImpact();
+    });
     _loadAntrian();
     _loadRiwayat();
   }
@@ -61,7 +65,6 @@ class _ApprovalScreenState extends State<ApprovalScreen>
             SnackBar(
               content: Text('Riwayat Gagal: ${result['message']}'),
               backgroundColor: Colors.red,
-              duration: const Duration(seconds: 4),
             ),
           );
         }
@@ -71,6 +74,7 @@ class _ApprovalScreenState extends State<ApprovalScreen>
   }
 
   Future<void> _showApprovalDialog(dynamic item) async {
+    HapticFeedback.mediumImpact();
     final TextEditingController rekomendasiController = TextEditingController();
     bool isProcessing = false;
 
@@ -79,72 +83,134 @@ class _ApprovalScreenState extends State<ApprovalScreen>
       barrierDismissible: false,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
+          backgroundColor: Colors.white,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(20),
           ),
-          title: const Row(
-            children: [
-              Icon(Icons.gavel, color: Colors.indigo),
-              SizedBox(width: 8),
-              Text('Konfirmasi Persetujuan'),
-            ],
+          titlePadding: const EdgeInsets.all(0),
+          title: Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: Colors.indigo.shade50,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(20),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.gavel_rounded, color: Colors.indigo.shade700),
+                const SizedBox(width: 10),
+                Text(
+                  'Persetujuan $_rolePimpinan',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    color: Colors.indigo.shade900,
+                    fontSize: 16,
+                  ),
+                ),
+              ],
+            ),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.indigo.shade50,
-                  borderRadius: BorderRadius.circular(8),
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.grey.shade200),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       item['nama_kegiatan'] ?? '-',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      FormatHelper.rupiahFull(item['nominal_pencairan']),
-                      style: TextStyle(
-                        color: Colors.green.shade700,
-                        fontWeight: FontWeight.w600,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14,
+                        color: Color(0xFF0F172A),
                       ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.account_balance_wallet_rounded,
+                          size: 16,
+                          color: Colors.green,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          FormatHelper.rupiahFull(item['nominal_pencairan']),
+                          style: const TextStyle(
+                            color: Colors.green,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
               const Text(
-                'Rekomendasi / Catatan (opsional):',
-                style: TextStyle(fontWeight: FontWeight.w600),
+                'Rekomendasi / Catatan (Opsional):',
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12,
+                  color: Color(0xFF475569),
+                ),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: rekomendasiController,
                 maxLines: 3,
                 decoration: InputDecoration(
-                  hintText: 'Tulis rekomendasi...',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
+                  hintText: 'Tulis rekomendasi di sini...',
+                  hintStyle: TextStyle(
+                    fontSize: 13,
+                    color: Colors.grey.shade400,
                   ),
-                  contentPadding: const EdgeInsets.all(12),
+                  filled: true,
+                  fillColor: const Color(0xFFF8FAFC),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(
+                      color: Colors.indigo.shade300,
+                      width: 2,
+                    ),
+                  ),
                 ),
               ),
             ],
           ),
+          actionsPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 16,
+          ),
           actions: [
             TextButton(
               onPressed: isProcessing ? null : () => Navigator.pop(context),
-              child: const Text('Batal'),
+              child: const Text(
+                'Batal',
+                style: TextStyle(
+                  color: Colors.grey,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
             ElevatedButton.icon(
               onPressed: isProcessing
                   ? null
                   : () async {
+                      HapticFeedback.heavyImpact();
                       setDialogState(() => isProcessing = true);
                       final result = await _approvalService.prosesApproval(
                         item['id'],
@@ -158,6 +224,7 @@ class _ApprovalScreenState extends State<ApprovalScreen>
                             backgroundColor: result['success']
                                 ? Colors.green
                                 : Colors.red,
+                            behavior: SnackBarBehavior.floating,
                           ),
                         );
                         if (result['success']) {
@@ -167,8 +234,16 @@ class _ApprovalScreenState extends State<ApprovalScreen>
                       }
                     },
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.indigo,
+                backgroundColor: Colors.indigo.shade600,
                 foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
               ),
               icon: isProcessing
                   ? const SizedBox(
@@ -179,8 +254,11 @@ class _ApprovalScreenState extends State<ApprovalScreen>
                         strokeWidth: 2,
                       ),
                     )
-                  : const Icon(Icons.check, size: 18),
-              label: Text(isProcessing ? 'Memproses...' : 'Setujui'),
+                  : const Icon(Icons.check_rounded, size: 18),
+              label: Text(
+                isProcessing ? 'Memproses...' : 'Setujui',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
           ],
         ),
@@ -191,26 +269,35 @@ class _ApprovalScreenState extends State<ApprovalScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[50],
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: Text(
           'Persetujuan $_rolePimpinan',
-          style: const TextStyle(fontWeight: FontWeight.bold),
+          style: const TextStyle(
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.5,
+          ),
         ),
-        backgroundColor: Colors.indigo,
+        backgroundColor: const Color(0xFF312E81), // Indigo 900
         foregroundColor: Colors.white,
+        elevation: 0,
         bottom: TabBar(
           controller: _tabController,
-          indicatorColor: Colors.white,
+          indicatorColor: Colors.yellowAccent,
+          indicatorWeight: 4,
           labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
+          unselectedLabelColor: Colors.white60,
+          labelStyle: const TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 13,
+          ),
           tabs: [
             Tab(
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.pending_actions, size: 16),
-                  const SizedBox(width: 6),
+                  const Icon(Icons.pending_actions_rounded, size: 18),
+                  const SizedBox(width: 8),
                   Text('Antrean (${_listAntrian.length})'),
                 ],
               ),
@@ -219,8 +306,8 @@ class _ApprovalScreenState extends State<ApprovalScreen>
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.history, size: 16),
-                  const SizedBox(width: 6),
+                  const Icon(Icons.history_rounded, size: 18),
+                  const SizedBox(width: 8),
                   Text('Riwayat (${_listRiwayat.length})'),
                 ],
               ),
@@ -230,35 +317,52 @@ class _ApprovalScreenState extends State<ApprovalScreen>
       ),
       body: TabBarView(
         controller: _tabController,
+        physics: const BouncingScrollPhysics(),
         children: [_buildAntrianTab(), _buildRiwayatTab()],
       ),
     );
   }
 
   Widget _buildAntrianTab() {
-    if (_isLoadingAntrian) {
+    if (_isLoadingAntrian)
       return const Center(
-        child: CircularProgressIndicator(color: Colors.indigo),
+        child: CircularProgressIndicator(color: Color(0xFF312E81)),
       );
-    }
     if (_listAntrian.isEmpty) {
-      return const Center(
+      return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.assignment_turned_in, size: 64, color: Colors.grey),
-            SizedBox(height: 16),
-            Text(
-              'Tidak ada antrian persetujuan',
-              style: TextStyle(fontSize: 16, color: Colors.grey),
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: Colors.indigo.shade50,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.assignment_turned_in_rounded,
+                size: 64,
+                color: Colors.indigo.shade200,
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Antrean Bersih',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+            ),
+            const Text(
+              'Tidak ada dokumen yang perlu disetujui.',
+              style: TextStyle(color: Colors.grey),
             ),
           ],
         ),
       );
     }
     return RefreshIndicator(
+      color: const Color(0xFF312E81),
       onRefresh: _loadAntrian,
       child: ListView.builder(
+        physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.all(16),
         itemCount: _listAntrian.length,
         itemBuilder: (context, index) => _buildCardAntrian(_listAntrian[index]),
@@ -268,44 +372,46 @@ class _ApprovalScreenState extends State<ApprovalScreen>
 
   Widget _buildCardAntrian(dynamic item) {
     return Card(
-      elevation: 2,
-      margin: const EdgeInsets.only(bottom: 16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 14),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: Colors.grey.shade200, width: 1.5),
+      ),
       child: InkWell(
-        // 👇 INKWELL DITAMBAHKAN DI SINI
         borderRadius: BorderRadius.circular(16),
         onTap: () {
-          // Navigasi ke halaman detail
+          HapticFeedback.lightImpact();
           Navigator.push(
             context,
             MaterialPageRoute(
-              // API biasanya menyimpan ID asli pengajuan/usulan di 'usulan_id' atau 'id'
               builder: (context) =>
                   UsulanDetailScreen(usulanId: item['usulan_id'] ?? item['id']),
             ),
           );
         },
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   CircleAvatar(
-                    radius: 24,
+                    radius: 22,
                     backgroundColor: Colors.indigo.shade50,
                     child: Text(
                       (item['username'] != null && item['username'].length >= 2)
                           ? item['username'].substring(0, 2).toUpperCase()
                           : 'US',
                       style: TextStyle(
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w900,
                         color: Colors.indigo.shade700,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -314,19 +420,19 @@ class _ApprovalScreenState extends State<ApprovalScreen>
                           children: [
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
+                                horizontal: 8,
+                                vertical: 4,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.grey.shade200,
-                                borderRadius: BorderRadius.circular(4),
+                                color: Colors.grey.shade100,
+                                borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
                                 '#${item['id']}',
-                                style: TextStyle(
+                                style: const TextStyle(
                                   fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.grey.shade700,
+                                  fontWeight: FontWeight.w900,
+                                  color: Colors.grey,
                                 ),
                               ),
                             ),
@@ -337,27 +443,53 @@ class _ApprovalScreenState extends State<ApprovalScreen>
                                 style: const TextStyle(
                                   fontSize: 12,
                                   color: Colors.grey,
+                                  fontWeight: FontWeight.w600,
                                 ),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 6),
                         Text(
                           item['nama_kegiatan'] ?? '-',
                           style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.black87,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF0F172A),
+                            height: 1.3,
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          FormatHelper.rupiahFull(item['nominal_pencairan']),
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Colors.green.shade700,
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.green.shade50,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.account_balance_wallet_rounded,
+                                size: 14,
+                                color: Colors.green,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                FormatHelper.rupiahFull(
+                                  item['nominal_pencairan'],
+                                ),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  color: Colors.green,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
@@ -365,23 +497,30 @@ class _ApprovalScreenState extends State<ApprovalScreen>
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: Divider(height: 1, color: Color(0xFFF1F5F9)),
+              ),
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   onPressed: () => _showApprovalDialog(item),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.indigo,
+                    backgroundColor: const Color(0xFF3730A3),
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
+                    elevation: 0,
                   ),
-                  icon: const Icon(Icons.gavel, size: 18),
+                  icon: const Icon(Icons.gavel_rounded, size: 18),
                   label: const Text(
                     'Proses Persetujuan',
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.5,
+                    ),
                   ),
                 ),
               ),
@@ -393,44 +532,38 @@ class _ApprovalScreenState extends State<ApprovalScreen>
   }
 
   Widget _buildRiwayatTab() {
-    if (_isLoadingRiwayat) {
+    if (_isLoadingRiwayat)
       return const Center(
-        child: CircularProgressIndicator(color: Colors.indigo),
+        child: CircularProgressIndicator(color: Color(0xFF312E81)),
       );
-    }
     if (_listRiwayat.isEmpty) {
       return const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.history, size: 64, color: Colors.grey),
-            SizedBox(height: 16),
-            Text(
-              'Belum ada riwayat persetujuan',
-              style: TextStyle(color: Colors.grey),
-            ),
-          ],
+        child: Text(
+          'Belum ada riwayat persetujuan',
+          style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold),
         ),
       );
     }
     return RefreshIndicator(
+      color: const Color(0xFF312E81),
       onRefresh: _loadRiwayat,
       child: ListView.builder(
+        physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.all(16),
         itemCount: _listRiwayat.length,
         itemBuilder: (context, index) {
           final item = _listRiwayat[index];
           return Card(
-            elevation: 1,
+            elevation: 0,
             margin: const EdgeInsets.only(bottom: 12),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: Colors.grey.shade200),
             ),
             child: InkWell(
-              // 👇 INKWELL DITAMBAHKAN DI SINI JUGA
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(16),
               onTap: () {
-                // Navigasi ke halaman detail
+                HapticFeedback.lightImpact();
                 Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -440,48 +573,89 @@ class _ApprovalScreenState extends State<ApprovalScreen>
                   ),
                 );
               },
-              child: ListTile(
-                contentPadding: const EdgeInsets.all(12),
-                leading: CircleAvatar(
-                  backgroundColor: Colors.green.shade50,
-                  child: const Icon(
-                    Icons.check_circle,
-                    color: Colors.green,
-                    size: 20,
-                  ),
-                ),
-                title: Text(
-                  item['nama_kegiatan'] ?? '-',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                  ),
-                ),
-                subtitle: Column(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const SizedBox(height: 4),
-                    Text(
-                      'Oleh ${item['username'] ?? '-'}',
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                    Text(
-                      FormatHelper.rupiahFull(item['nominal_pencairan']),
-                      style: const TextStyle(color: Colors.green, fontSize: 12),
-                    ),
-                    if (item['rekomendasi'] != null &&
-                        item['rekomendasi'].toString().isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          'Catatan: ${item['rekomendasi']}',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontStyle: FontStyle.italic,
-                            color: Colors.grey[700],
-                          ),
-                        ),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Colors.green.shade50,
+                        shape: BoxShape.circle,
                       ),
+                      child: const Icon(
+                        Icons.check_circle_rounded,
+                        color: Colors.green,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item['nama_kegiatan'] ?? '-',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14,
+                              color: Color(0xFF0F172A),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Oleh ${item['username'] ?? '-'}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey.shade600,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            FormatHelper.rupiahFull(item['nominal_pencairan']),
+                            style: const TextStyle(
+                              color: Colors.green,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 13,
+                            ),
+                          ),
+                          if (item['rekomendasi'] != null &&
+                              item['rekomendasi'].toString().isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF1F5F9),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(
+                                    Icons.format_quote_rounded,
+                                    size: 14,
+                                    color: Colors.grey.shade500,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      item['rekomendasi'],
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontStyle: FontStyle.italic,
+                                        color: Colors.grey.shade700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),

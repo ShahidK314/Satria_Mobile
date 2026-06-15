@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'; // DITAMBAHKAN UNTUK EFEK GETARAN
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/format_helper.dart';
@@ -40,7 +41,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   String _namaUser = '';
   String _roleUser = '';
   Map<String, dynamic>? _statistik;
-
   List<dynamic> _recentActivity = [];
   List<dynamic> _proposerStats = [];
   bool _isLoading = true;
@@ -78,7 +78,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
         setState(() {
           _namaUser = data['display_name'] ?? 'Pengguna';
           _roleUser = data['role'] ?? '';
-
           _recentActivity = data['recent_activity'] ?? [];
           _proposerStats = data['proposer_stats'] ?? [];
 
@@ -115,6 +114,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           SnackBar(
             content: Text('Gagal mengambil data: $e'),
             backgroundColor: Colors.red,
+            behavior: SnackBarBehavior.floating,
           ),
         );
       }
@@ -123,21 +123,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   void _showLogoutConfirmation() {
+    HapticFeedback.heavyImpact(); // GETARAN TEGAS SAAT MUNCUL POPUP KELUAR
     showDialog(
       context: context,
       builder: (BuildContext context) {
         return Dialog(
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24), // Sudut sangat melengkung
+            borderRadius: BorderRadius.circular(24),
           ),
           backgroundColor: Colors.white,
           elevation: 10,
           child: Padding(
             padding: const EdgeInsets.all(24.0),
             child: Column(
-              mainAxisSize: MainAxisSize.min, // Menyesuaikan tinggi otomatis
+              mainAxisSize: MainAxisSize.min,
               children: [
-                // Ikon Melingkar Merah di Tengah
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -151,8 +151,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ),
                 const SizedBox(height: 20),
-
-                // Judul
                 const Text(
                   'Berhenti Sesi?',
                   style: TextStyle(
@@ -162,8 +160,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-
-                // Deskripsi Persis Seperti Web
                 const Text(
                   'Anda akan keluar dari sistem SATRIA.\nPastikan pekerjaan Anda sudah tersimpan aman.',
                   textAlign: TextAlign.center,
@@ -174,14 +170,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ),
                 const SizedBox(height: 32),
-
-                // Deretan Tombol
                 Row(
                   children: [
-                    // Tombol Batal
                     Expanded(
                       child: OutlinedButton(
-                        onPressed: () => Navigator.pop(context),
+                        onPressed: () {
+                          HapticFeedback.lightImpact();
+                          Navigator.pop(context);
+                        },
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(
@@ -203,12 +199,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    // Tombol Keluar
                     Expanded(
                       child: ElevatedButton(
                         onPressed: () {
-                          Navigator.pop(context); // Tutup dialog
-                          _logout(); // Jalankan fungsi logout
+                          HapticFeedback.lightImpact();
+                          Navigator.pop(context);
+                          _logout();
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.red,
@@ -269,6 +265,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           IconButton(
             icon: const Icon(Icons.notifications_none_rounded),
             onPressed: () {
+              HapticFeedback.selectionClick();
               Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -281,6 +278,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           IconButton(
             icon: const Icon(Icons.account_circle_outlined),
             onPressed: () {
+              HapticFeedback.selectionClick();
               Navigator.push(
                 context,
                 MaterialPageRoute(builder: (context) => const ProfilScreen()),
@@ -300,7 +298,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
           : RefreshIndicator(
               onRefresh: _fetchDashboardData,
               child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
+                ),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 20,
                   vertical: 24,
@@ -308,26 +308,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 children: [
                   _buildHeroCard(),
                   const SizedBox(height: 32),
-
                   _buildSectionTitle('Ringkasan Data'),
                   const SizedBox(height: 16),
                   _buildStatistikGrid(),
                   const SizedBox(height: 32),
-
                   if (_roleUser == 'Admin' || _roleUser == 'Direktur') ...[
                     _buildProposerStatsChart(),
                     const SizedBox(height: 24),
                     _buildRecentActivity(),
                     const SizedBox(height: 32),
                   ],
-
                   _buildSectionTitle('Menu Utama'),
                   const SizedBox(height: 16),
 
-                  // 👇 MENU UTAMA BERDASARKAN ROLE 👇
+                  // MENU UTAMA BERDASARKAN ROLE
                   if (_roleUser == 'Pengusul')
                     _buildMenuCard(
-                      Icons.folder_shared,
+                      Icons.folder_shared_rounded,
                       'Data Pengajuan',
                       'Lihat dan kelola data usulan kegiatan',
                       Colors.blue,
@@ -335,7 +332,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                   if (_roleUser == 'PPK' || _roleUser == 'WD2')
                     _buildMenuCard(
-                      Icons.gavel,
+                      Icons.gavel_rounded,
                       'Persetujuan (Approval)',
                       'Tinjau usulan yang masuk',
                       Colors.amber,
@@ -343,14 +340,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                   if (_roleUser == 'Bendahara') ...[
                     _buildMenuCard(
-                      Icons.account_balance_wallet,
+                      Icons.account_balance_wallet_rounded,
                       'Pencairan & LPJ',
                       'Kelola keuangan kegiatan yang sedang aktif',
                       Colors.teal,
                       targetScreen: const PencairanScreen(),
                     ),
                     _buildMenuCard(
-                      Icons.history,
+                      Icons.history_rounded,
                       'Riwayat LPJ',
                       'Arsip Laporan Pertanggungjawaban yang telah disetujui',
                       Colors.blue,
@@ -359,7 +356,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ],
                   if (_roleUser == 'Pengusul')
                     _buildMenuCard(
-                      Icons.track_changes,
+                      Icons.track_changes_rounded,
                       'Monitoring Usulan',
                       'Pantau status pengajuan kamu',
                       Colors.teal,
@@ -367,7 +364,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                   if (_roleUser == 'Pengusul')
                     _buildMenuCard(
-                      Icons.send,
+                      Icons.send_rounded,
                       'Pengajuan Kegiatan',
                       'Ajukan kegiatan yang sudah disetujui verifikator ke PPK',
                       Colors.orange,
@@ -375,21 +372,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                   if (_roleUser == 'Pengusul') ...[
                     _buildMenuCard(
-                      Icons.timeline,
+                      Icons.timeline_rounded,
                       'Monitoring Progres',
                       'Lacak posisi usulan secara real-time',
                       Colors.orange,
                       targetScreen: const MonitoringProgresScreen(),
                     ),
                     _buildMenuCard(
-                      Icons.receipt_long,
+                      Icons.receipt_long_rounded,
                       'Pengajuan LPJ',
                       'Upload bukti nota untuk pencairan',
                       Colors.teal,
                       targetScreen: const LpjPengusulScreen(isRiwayat: false),
                     ),
                     _buildMenuCard(
-                      Icons.verified,
+                      Icons.verified_rounded,
                       'LPJ Saya',
                       'Riwayat laporan pertanggungjawaban kegiatan',
                       Colors.green,
@@ -398,7 +395,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ],
                   if (_roleUser == 'Verifikator')
                     _buildMenuCard(
-                      Icons.verified_user,
+                      Icons.verified_user_rounded,
                       'Verifikasi Usulan',
                       'Tinjau dan verifikasi usulan masuk',
                       Colors.purple,
@@ -406,28 +403,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                   if (_roleUser == 'Admin') ...[
                     _buildMenuCard(
-                      Icons.vpn_key,
+                      Icons.vpn_key_rounded,
                       'Tiket Reset Password',
                       'Setujui atau tolak permintaan reset password',
                       Colors.orange,
                       targetScreen: const AdminTicketScreen(),
                     ),
                     _buildMenuCard(
-                      Icons.people,
+                      Icons.people_rounded,
                       'Manajemen Pengguna',
                       'Kelola akun, peran, dan status aktivasi',
                       Colors.blue,
                       targetScreen: const UsersScreen(),
                     ),
                     _buildMenuCard(
-                      Icons.dns,
+                      Icons.dns_rounded,
                       'Master Data',
                       'Kelola data Jurusan, IKU, dan Satuan',
                       Colors.teal,
                       targetScreen: const MasterDataScreen(),
                     ),
                     _buildMenuCard(
-                      Icons.list_alt,
+                      Icons.list_alt_rounded,
                       'Semua Usulan',
                       'Daftar lengkap seluruh usulan',
                       Colors.indigo,
@@ -441,7 +438,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       targetScreen: const MonitoringKeterlambatanScreen(),
                     ),
                     _buildMenuCard(
-                      Icons.security,
+                      Icons.security_rounded,
                       'Log Audit',
                       'Catatan aktivitas penting pengguna',
                       Colors.blueGrey,
@@ -450,14 +447,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ],
                   if (_roleUser == 'Direktur') ...[
                     _buildMenuCard(
-                      Icons.bar_chart,
+                      Icons.bar_chart_rounded,
                       'Laporan Kinerja',
                       'Rekapitulasi anggaran & kegiatan tahunan',
                       Colors.blue,
                       targetScreen: const LaporanKinerjaScreen(),
                     ),
                     _buildMenuCard(
-                      Icons.list_alt,
+                      Icons.list_alt_rounded,
                       'Semua Usulan',
                       'Daftar lengkap seluruh usulan',
                       Colors.indigo,
@@ -471,19 +468,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       targetScreen: const MonitoringKeterlambatanScreen(),
                     ),
                     _buildMenuCard(
-                      Icons.leaderboard,
+                      Icons.leaderboard_rounded,
                       'Evaluasi Kinerja (SPK)',
                       'Ranking kinerja menggunakan metode WASPAS',
                       Colors.purple,
                       targetScreen: const EvaluasiKinerjaScreen(),
                     ),
                   ],
-
                   const SizedBox(height: 32),
                   _buildSectionTitle('Bantuan & Informasi'),
                   const SizedBox(height: 16),
                   _buildMenuCard(
-                    Icons.help_outline,
+                    Icons.help_outline_rounded,
                     'Pusat Bantuan',
                     'FAQ dan panduan penggunaan sistem SATRIA',
                     Colors.blue,
@@ -496,7 +492,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     Colors.orange,
                     targetScreen: const SyaratKetentuanScreen(),
                   ),
-
                   const SizedBox(height: 80),
                 ],
               ),
@@ -509,6 +504,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             FloatingActionButton.extended(
               heroTag: 'btnUsulanBaru',
               onPressed: () async {
+                HapticFeedback.mediumImpact();
                 final result = await Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -528,10 +524,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
           if (_roleUser == 'Pengusul') const SizedBox(height: 16),
-
           FloatingActionButton(
             heroTag: 'btnChatbot',
             onPressed: () {
+              HapticFeedback.lightImpact();
               Navigator.push(
                 context,
                 MaterialPageRoute(builder: (context) => const ChatbotScreen()),
@@ -539,7 +535,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             },
             backgroundColor: Colors.blueAccent,
             child: const Icon(
-              Icons.smart_toy_outlined,
+              Icons.smart_toy_rounded,
               color: Colors.white,
               size: 28,
             ),
@@ -581,16 +577,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [Colors.indigo.shade800, Colors.indigo.shade500],
+          colors: [
+            Colors.indigo.shade900,
+            Colors.indigo.shade500,
+          ], // LEBIH DEEP & PREMIUM
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Colors.indigo.withOpacity(0.3),
-            blurRadius: 15,
-            offset: const Offset(0, 8),
+            color: Colors.indigo.withOpacity(0.4),
+            blurRadius: 20, // LEBIH GLOWING
+            offset: const Offset(0, 10),
           ),
         ],
       ),
@@ -600,7 +599,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             right: -20,
             top: -20,
             child: Icon(
-              Icons.account_balance,
+              Icons.account_balance_rounded,
               size: 120,
               color: Colors.white.withOpacity(0.1),
             ),
@@ -714,27 +713,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _buildStatCard(
           label1,
           _statistik!['total_usulan']?.toString() ?? '0',
-          Icons.analytics_outlined,
+          Icons.analytics_rounded,
           Colors.blue,
         ),
         _buildStatCard(
           label2,
           _statistik!['disetujui']?.toString() ?? '0',
-          Icons.check_circle_outline,
+          Icons.check_circle_rounded,
           Colors.green,
         ),
         if (label3 != '-')
           _buildStatCard(
             label3,
             _statistik!['revisi']?.toString() ?? '0',
-            Icons.autorenew,
+            Icons.autorenew_rounded,
             Colors.orange,
           ),
         if (label4 != '-')
           _buildStatCard(
             label4,
             _statistik!['ditolak']?.toString() ?? '0',
-            Icons.cancel_outlined,
+            Icons.cancel_rounded,
             Colors.red,
           ),
       ],
@@ -753,9 +752,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+            color: color.withOpacity(0.08), // BAYANGAN LEBIH HALUS & BERWARNA
+            blurRadius: 15,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
@@ -821,9 +820,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+            color: Colors.black.withOpacity(0.03), // LEBIH HALUS
+            blurRadius: 10,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -862,12 +861,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
             shape: BoxShape.circle,
           ),
           child: Icon(
-            Icons.arrow_forward_ios,
+            Icons.arrow_forward_ios_rounded,
             size: 14,
             color: Colors.grey.shade400,
           ),
         ),
         onTap: () {
+          HapticFeedback.lightImpact(); // GETARAN HALUS SAAT MENU DITEKAN
           if (targetScreen != null) {
             Navigator.push(
               context,
@@ -885,6 +885,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _buildProposerStatsChart() {
     if (_proposerStats.isEmpty) return const SizedBox.shrink();
+
     double maxTotal = 0;
     for (var stat in _proposerStats) {
       double total = double.tryParse(stat['total_usulan'].toString()) ?? 0;
@@ -1013,6 +1014,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _buildRecentActivity() {
     if (_recentActivity.isEmpty) return const SizedBox.shrink();
+
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -1043,6 +1045,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ..._recentActivity.map((activity) {
             final status = activity['status_terkini'] ?? '-';
             Color statusColor = Colors.grey;
+
             if (status == 'Disetujui' || status == 'Selesai')
               statusColor = Colors.green;
             if (status == 'Diajukan') statusColor = Colors.blue;
@@ -1062,7 +1065,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
-                      Icons.notifications_active,
+                      Icons.notifications_active_rounded,
                       color: statusColor,
                       size: 14,
                     ),
@@ -1084,7 +1087,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${activity['username'] ?? '-'} • ${activity['updated_at'] != null ? FormatHelper.tanggalWaktu(activity['updated_at']) : ''}',
+                          '${activity['username'] ?? '-'}   ${activity['updated_at'] != null ? FormatHelper.tanggalWaktu(activity['updated_at']) : ''}',
                           style: TextStyle(
                             fontSize: 11,
                             color: Colors.grey.shade600,
